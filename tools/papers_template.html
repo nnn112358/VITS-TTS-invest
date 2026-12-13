@@ -637,8 +637,8 @@ function renderCards(list) {
       ? `<a class="venue" href="${esc(p.licenseUrl)}" target="_blank" rel="noopener" style="text-decoration:none;color:var(--conv);border-color:color-mix(in srgb,var(--conv) 40%,transparent);background:var(--conv-soft)">${esc(p.license)}</a>`
       : "";
     const actionsHtml = p.html
-      ? `<a class="paper-btn" href="${esc(p.html)}">日本語訳を読む (HTML) →</a>${p.privateMd ? `<a class="sub-link" href="${esc(p.privateMd)}" target="_blank" rel="noopener">和訳 MD (Private) ↗</a>` : ""}<a class="sub-link" href="${esc(p.arxiv)}" target="_blank" rel="noopener">arXiv ↗</a>`
-      : `${p.privateMd ? `<a class="paper-btn" href="${esc(p.privateMd)}" target="_blank" rel="noopener">和訳 MD (Private) ↗</a>` : ""}<a class="sub-link" href="${esc(p.arxiv)}" target="_blank" rel="noopener">arXiv 原文 ↗</a>`;
+      ? `<a class="paper-btn" href="${esc(p.html)}">日本語訳を読む (HTML) →</a>${p.privateMd ? `<a class="sub-link" href="${esc(p.privateMd)}" target="_blank" rel="noopener">和訳 MD ↗</a>` : ""}<a class="sub-link" href="${esc(p.arxiv)}" target="_blank" rel="noopener">arXiv ↗</a>`
+      : `${p.privateMd ? `<a class="paper-btn" href="${esc(p.privateMd)}" target="_blank" rel="noopener">和訳 MD ↗</a>` : ""}<a class="sub-link" href="${esc(p.arxiv)}" target="_blank" rel="noopener">arXiv 原文 ↗</a>`;
     return `<article class="card">
       <div class="card-top">
         <span class="role-badge fam-${cat.fam}">${esc(p.role)}</span>
@@ -667,8 +667,8 @@ function renderTable(list) {
       const titleHref = p.html ? esc(p.html) : esc(p.privateMd || p.arxiv);
       const titleTarget = p.html ? "" : ' target="_blank" rel="noopener"';
       const linksHtml = p.html
-        ? `<a class="paper-btn" href="${esc(p.html)}">日本語訳 →</a>${p.privateMd ? `<a class="sub-link" href="${esc(p.privateMd)}" target="_blank" rel="noopener">MD (Private) ↗</a>` : ""}<a class="sub-link" href="${esc(p.arxiv)}" target="_blank" rel="noopener">arXiv:${esc(p.arxivId || "")}</a><span class="venue">${esc(p.license)}</span>`
-        : `${p.privateMd ? `<a class="paper-btn" href="${esc(p.privateMd)}" target="_blank" rel="noopener">和訳 MD (Private) ↗</a>` : ""}<a class="sub-link" href="${esc(p.arxiv)}" target="_blank" rel="noopener">arXiv:${esc(p.arxivId || "")} ↗</a>`;
+        ? `<a class="paper-btn" href="${esc(p.html)}">日本語訳 →</a>${p.privateMd ? `<a class="sub-link" href="${esc(p.privateMd)}" target="_blank" rel="noopener">和訳 MD ↗</a>` : ""}<a class="sub-link" href="${esc(p.arxiv)}" target="_blank" rel="noopener">arXiv:${esc(p.arxivId || "")}</a><span class="venue">${esc(p.license)}</span>`
+        : `${p.privateMd ? `<a class="paper-btn" href="${esc(p.privateMd)}" target="_blank" rel="noopener">和訳 MD ↗</a>` : ""}<a class="sub-link" href="${esc(p.arxiv)}" target="_blank" rel="noopener">arXiv:${esc(p.arxivId || "")} ↗</a>`;
       return `<tr>
         <td><div class="t-name">${esc(p.name)}</div><span class="venue" style="display:inline-block;margin-top:3px">${esc(p.venue)}</span></td>
         <td><span class="role-badge fam-${cat.fam}">${esc(p.role)}</span></td>
