@@ -156,7 +156,8 @@ for fn in tr.data.values():
                 rec[side] = {k: [i + off for i in v] if isinstance(v, list) else v + off for k, v in rec[side].items()}
 
 mods = (
-    describe(dur, "dur.")
+    {"": {"cls": "sanoTTS-jp (D+A+G)", "params": sum(p.numel() for m in (dur, ac, dec) for p in m.parameters())}}
+    | describe(dur, "dur.")
     | describe(erho, "erho.")
     | describe(ac, "ac.")
     | describe(dec, "dec.")

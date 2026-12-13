@@ -8,8 +8,8 @@ TRAIN = "scripts/train_student.py"
 
 
 def trees(n, T, F):
-    def dur_block():
-        return n("blk", "DurBlock (k=5)", "for b in s.blocks:", fam="conv", fn=(REF, "DurBlock.forward"), m=".blocks.0",
+    def dur_block(id="blk"):
+        return n(id, "DurBlock (k=5)", "for b in s.blocks:", fam="conv", fn=(REF, "DurBlock.forward"), m=".blocks.0",
                  badge="×3", loop=(3, 1, 1), sub="32 → 32ch, LayerScale",
                  desc="kernel 5 の Conv1d 2 層 + ReLU + LayerNorm + LayerScale（<code>gamma</code>）。前後の音素を見て継続長を決める。",
                  skips=[("in", "add")], kids=[
@@ -21,8 +21,8 @@ def trees(n, T, F):
                desc="学習可能なスカラー <code>gamma</code>（LayerScale）を掛けて残差加算する。")],
         ])
 
-    def ac_block(prefix, count, desc):
-        return n("blk", f"AcBlock (k=5)", f"for b in s.{prefix}:", fam="conv", fn=(REF, "AcBlock.forward"), m=f".{prefix}.0",
+    def ac_block(prefix, count, desc, id="blk"):
+        return n(id, f"AcBlock (k=5)", f"for b in s.{prefix}:", fam="conv", fn=(REF, "AcBlock.forward"), m=f".{prefix}.0",
                  badge=f"×{count}", loop=(count, 1, 1), sub="48 → 48ch",
                  desc=desc, skips=[("in", "add")], kids=[
             [n("c12", "Conv1d→ReLU→Conv1d", "h = s.c2(F.relu(s.c1(x)))", fam="conv", m=".c1", sub="k=5 × 2",
@@ -47,12 +47,12 @@ def trees(n, T, F):
                  desc="音素列をトークン段（3 層）で文脈化 → 長さ展開 + 音素内位置埋め込み → フレーム段（5 層）で 40 次元の潜在表現 <code>c</code>（c-line）を作る。", kids=[
             [n("emb", "nn.Embedding 57→48", "h = s.emb(x).transpose(1, 2)", fam="embedding", m=".emb",
                desc="音素 ID を 48 次元に埋め込む。")],
-            [ac_block("token", 3, "音素レート（長さ T_x）の残差ブロック 3 層。長さ展開の前に前後の音素文脈を混ぜる。")],
+            [ac_block("token", 3, "音素レート（長さ T_x）の残差ブロック 3 層。長さ展開の前に前後の音素文脈を混ぜる。", id="tok_blk")],
             [n("rep", "repeat_interleave", "h = torch.repeat_interleave(", fam="router", op=T + "repeat_interleave", sub="T_x → T_y",
                desc="各音素ベクトルを継続長 <code>d</code> フレーム分だけ繰り返してフレーム列（86.13 fps）に展開する。パラメータ 0。")],
             [n("pos", "音素内位置 + pos", "idx = torch.cat([", to="h = h + s.pos(idx).t().unsqueeze(0)", fam="embedding", m=".pos", sub="P=88 → 48ch",
                desc="各音素の何フレーム目か（0, 1, 2, …）を埋め込み表 <code>pos</code>（88 エントリ）で引き、展開後の特徴に足す。")],
-            [ac_block("frame", 5, "フレームレート（長さ T_y）の残差ブロック 5 層。フレーム間の滑らかな遷移を作る。")],
+            [ac_block("frame", 5, "フレームレート（長さ T_y）の残差ブロック 5 層。フレーム間の滑らかな遷移を作る。", id="fr_blk")],
             [n("out", "Conv1d 48→40", "return s.out(h)", fam="conv", m=".out", sub="1×1, bias=False",
                desc="40 次元の潜在インターフェース <code>c</code>（c-line）へ射影する。")],
         ])
@@ -149,17 +149,17 @@ def trees(n, T, F):
         return [
             {"file": REF, "qual": "Duration.forward", "mod": "dur", "title": "Duration Dα (32,964 params)", "nodes": [
                 n("d_emb", "nn.Embedding 57→32", "h = s.emb(x).transpose(1, 2)", fam="embedding", m=".emb", desc="音素 ID を 32ch に埋め込む。"),
-                dur_block(),
+                dur_block("d_blk"),
                 n("d_proj", "Conv1d 32→1", "return s.proj(h).squeeze(1)", fam="conv", m=".proj", desc="対数継続長 <code>log_d</code> を出力する。"),
             ]},
             {"file": LOSS, "qual": "duration_loss", "title": "継続長損失 (式 2)", "nodes": [dloss]},
             {"file": REF, "qual": "Erho.forward", "mod": "erho", "title": "教師潜在圧縮 Eρ（学習専用・凍結）", "nodes": [erho]},
             {"file": REF, "qual": "Acoustic.forward", "mod": "ac", "title": "Acoustic Aβ (194,736 params)", "nodes": [
                 n("a_emb", "nn.Embedding 57→48", "h = s.emb(x).transpose(1, 2)", fam="embedding", m=".emb", desc="音素 ID を 48ch に埋め込む。"),
-                ac_block("token", 3, "音素レート 3 層。"),
+                ac_block("token", 3, "音素レート 3 層。", id="a_tok_blk"),
                 n("a_rep", "repeat_interleave", "h = torch.repeat_interleave(", fam="router", op=T + "repeat_interleave", desc="継続長ぶんフレーム展開。"),
                 n("a_pos", "音素内位置 + pos", "idx = torch.cat([", to="h = h + s.pos(idx).t().unsqueeze(0)", fam="embedding", m=".pos", desc="音素内位置埋め込みを加算。"),
-                ac_block("frame", 5, "フレームレート 5 層。"),
+                ac_block("frame", 5, "フレームレート 5 層。", id="a_fr_blk"),
                 n("a_out", "Conv1d 48→40", "return s.out(h)", fam="conv", m=".out", desc="生徒潜在 <code>c_h</code> を出力。"),
             ]},
             {"file": REF, "qual": "Decoder.forward", "mod": "dec", "title": "Decoder Gγ (331,308 params)", "nodes": [
@@ -199,13 +199,15 @@ def page(u):
                     {"title": "FSD デコーダ → 波形", "io": None, "ids": ["dec", "istft"], "down": {"dec": "mag, cos, sin"}, "out": ["22.05 kHz PCM", "[1, 256·T_y]"]},
                 ],
                 "links": [["ac", "dec", "c [1, 40, T_y]", "cross"]],
+                "cut": {},
             },
             "train": {
                 "cols": [
-                    {"title": "生徒 3 モジュール + 教師圧縮 Eρ", "io": ["音素 ID x / 教師 z", "[1, T_x] / [1, 192, T_y]"], "ids": ["d_emb", "blk", "d_proj", "dloss", "erho", "a_emb", "a_rep", "a_pos", "a_out"], "down": {}},
+                    {"title": "生徒 3 モジュール + 教師圧縮 Eρ", "io": ["音素 ID x / 教師 z", "[1, T_x] / [1, 192, T_y]"], "ids": ["d_emb", "d_blk", "d_proj", "dloss", "erho", "a_emb", "a_tok_blk", "a_rep", "a_pos", "a_fr_blk", "a_out"], "down": {}},
                     {"title": "FSD デコーダ + 結合 GAN 更新", "io": None, "ids": ["g_inp", "g_blk", "g_head", "g_sp", "gan_g", "gan_d"], "down": {}},
                 ],
                 "links": [["a_out", "g_inp", "mix(c_h, c_t)", "cross"]],
+                "cut": {},
             },
         },
     }

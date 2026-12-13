@@ -138,6 +138,7 @@ def page(u):
                     {"title": "Piper-Lite デコーダ → 波形", "io": None, "ids": ["g_pre", "g_up0", "res0", "g_up1", "res1", "g_up2", "res2", "g_post"], "down": {}, "out": ["22.05 kHz PCM", "[1, 1, 256·T_y]"]},
                 ],
                 "links": [["a_out", "g_pre", "z [1, 192, T_y]", "cross"]],
+                "cut": {},
             },
             "train": {
                 "cols": [
@@ -145,6 +146,7 @@ def page(u):
                     {"title": "識別器（MPD + MRSD）", "io": None, "ids": ["mpd_p", "msd_r"], "down": {}},
                 ],
                 "links": [["g_post", "mpd_p", "y_hat / y", "cross"]],
+                "cut": {},
             },
         },
     }

@@ -666,7 +666,7 @@ function renderStack() {
     const L = inc[id] = [], p = c.ids[i - 1];
     if (!i && c.io) L.push({ t: c.io.join("  ") });
     if (c.inp?.[id]) L.push({ t: c.inp[id] });
-    if (p && !plan.cut[p]) L.push({ f: p, t: c.down[p] || "" });
+    if (p && !plan.cut?.[p]) L.push({ f: p, t: c.down[p] || "" });
   }));
   plan.links.forEach(([f, t, lab]) => inc[t].push({ f, t: lab }));
   // コードに出てくる順に並べる。ただし、値を作る箱は使う箱より先に置く
@@ -937,7 +937,7 @@ $("detail").addEventListener("click", e => {
 function setMode(mode) {
   S.mode = mode;
   let id = S.sel; while (id && !N(id)) id = id.includes("/") ? id.slice(0, id.lastIndexOf("/")) : "";
-  S.sel = id || FIRST; reveal(N(S.sel)); render();
+  S.sel = id || (N(FIRST) ? FIRST : DATA.trees[S.mode][0].nodes[0].id); reveal(N(S.sel)); render();
 }
 document.querySelectorAll("[data-mode]").forEach(b => b.addEventListener("click", () => setMode(b.dataset.mode)));
 document.querySelectorAll("[data-view]").forEach(b => b.addEventListener("click", () => { S.view = b.dataset.view; renderCode(); }));
