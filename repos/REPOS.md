@@ -19,6 +19,8 @@
 | so-vits-svc-fork | `so-vits-svc-fork` | voicepaw/so-vits-svc-fork | main | b6923e0 (2026-12-12) | MIT | `src/so_vits_svc_fork/modules/synthesizers.py` |
 | fish-speech | `fish-speech` | fishaudio/fish-speech | main | 0f8a12e (2026-10-30) | Fish Audio Community License | `fish_speech/models/text2semantic/llama.py`（DualARTransformer）, `inference.py`, `models/dac/` |
 | Kokoro | `kokoro` | hexgrad/kokoro | main | dfb907a (2025-08-06) | Apache-2.0 | `kokoro/model.py`（KModel）, `modules.py`, `istftnet.py`, `pipeline.py` |
+| sanoTTS | `sanoTTS` | Ampixa/sanoTTS | main | aa1deb1 (2026-11-26) | GPL-3.0 | `tools/train_roota_piper_{duration,latent,decoder}_student.py`, `src/saanotts/models/fsd.py` |
+| sanoTTS-jp | `sanoTTS-jp` | ayutaz/sanoTTS-jp | main | 79fd28f (2026-12-06) | MIT（モデル重みは独自ライセンス） | `src/saanotts_jp/_param_reference.py`, `discriminator.py`, `losses.py`, `scripts/train_student.py` |
 
 - `git clone --depth 1` で取得（履歴は最新 1 コミットのみ、学習済み重みは含まない）。
 - 全履歴が必要なら各ディレクトリで `git fetch --unshallow`。

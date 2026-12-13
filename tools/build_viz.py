@@ -24,7 +24,8 @@ PAPERS_OUT = DOCS / "papers.html"
 # モデル id → 構成ページ（tools/build_vits_viz.py が docs/arch/ に作る）
 PAGES = {"vits": "arch/vits_architecture.html", "vits2": "arch/vits2_architecture.html", "bert": "arch/bert_vits2_architecture.html", "sbv2": "arch/style_bert_vits2_architecture.html",
          "mbistft": "arch/mb_istft_vits_architecture.html", "piper": "arch/piper_architecture.html", "piperplus": "arch/piper_plus_architecture.html",
-         "masstts": "arch/masstts_architecture.html", "melo": "arch/melotts_architecture.html"}
+         "masstts": "arch/masstts_architecture.html", "melo": "arch/melotts_architecture.html",
+         "sanotts": "arch/sanotts_architecture.html", "sanotts_jp": "arch/sanotts_jp_architecture.html"}
 
 # ローカルにコピーした関連論文（papers/ 以下）
 PAPERS = {
@@ -221,6 +222,14 @@ PAPERS = {
         "html": "papers/campplus_2303.00332/campplus_2303.00332.ja.html",
         "models": ["piperplus"],
     },
+    "sanotts": {
+        "id": "sanotts", "name": "sanoTTS", "venue": "arXiv 2026", "role": "派生（マイコン向け超軽量蒸留）",
+        "title": "sanoTTS: The Smallest Real-Time Neural TTS on a General-Purpose Microcontroller",
+        "jaTitle": "saanoTTS: 汎用マイコン上でリアルタイム動作する最小のニューラル音声合成",
+        "arxiv": "https://arxiv.org/abs/2608.21378",
+        "html": "papers/sanotts_2608.21378/sanotts_2608.21378.ja.html",
+        "models": ["sanotts", "sanotts_jp", "piper"],
+    },
 }
 
 # ディレクトリ → (GitHub, ライセンス)
@@ -236,6 +245,8 @@ REPO_META = {
     "piper_rhasspy": ("rhasspy/piper", "MIT"),
     "piper1-gpl": ("OHF-Voice/piper1-gpl", "GPL-3.0-or-later"),
     "piper-plus": ("ayutaz/piper-plus", "MIT"),
+    "sanoTTS": ("Ampixa/sanoTTS", "GPL-3.0"),
+    "sanoTTS-jp": ("ayutaz/sanoTTS-jp", "MIT"),
 }
 
 
@@ -579,7 +590,7 @@ MODELS = [
         ],
     },
     {
-        "id": "piperplus", "name": "PiperPlus", "task": "TTS", "fam": "conv", "grp": "vits", "row": 0.5, "col": 2,
+        "id": "piperplus", "name": "PiperPlus", "task": "TTS", "fam": "conv", "grp": "vits", "row": 1, "col": 2,
         "paper": False, "paperTxt": "なし (Piper 派生)", "nodeSub": "論文なし · Piper 派生",
         "relatedPapers": [["vits", "ベースモデル"], ["mb_istft_vits", "Decoder (MB-iSTFT)"], ["campp", "部品: 話者エンコーダ"], ["ecapa_tdnn", "部品: 話者エンコーダ (旧版)"], ["wavlm", "部品: 識別器"]],
         "repos": [["piper-plus", ""]],
@@ -609,6 +620,71 @@ MODELS = [
             snip("話者・言語の条件付け",
                  seg("piper-plus", "src/python/piper_train/vits/models.py", "g = self._get_speaker_condition(speaker_embeddings)", "return g",
                      hl=("_get_speaker_condition", "self.emb_lang(", "g + lang_emb"))),
+        ],
+    },
+    {
+        "id": "sanotts", "name": "sanoTTS", "task": "TTS", "fam": "conv", "grp": "vits", "row": 0, "col": 2,
+        "paper": True, "paperTxt": "arXiv 2026 (2608.21378)", "nodeSub": "arXiv 2026 · 蒸留 294K–1.8M",
+        "paperId": "sanotts",
+        "relatedPapers": [["sanotts", "原論文 (arXiv:2608.21378)"], ["vits", "教師の原点 (VITS)"], ["hifigan", "Decoder 基盤 (Piper-Lite)"], ["istftnet", "FSD-iSTFT 系統"]],
+        "repos": [["sanoTTS", ""]],
+        "lineage": "Piper/VITS 教師から 3 つの超軽量決定論的生徒へ蒸留。ESP32-S3 でリアルタイム動作",
+        "parents": [["piper", "VAE → 3 生徒蒸留", "solid"]],
+        "desc": "<b>Piper/VITS 教師</b>の条件付き VAE から、<b>Duration / Acoustic (Latent) / Decoder</b> の 3 つの決定論的 Conv 生徒へ蒸留する超軽量 TTS ファミリ（294K〜2.27M パラメータ）。組込み向け 567K 版（40ch 潜在 c-line + FSD-iSTFT）は NPU なしの ESP32-S3 上で RTF 0.22〜0.38 でリアルタイム動作し、品質向け 1.45M 版（<code>amy-en-1p46m</code>, 192ch z-line + Piper-Lite）は SCOREQ 4.13 / UTMOS 4.10 を達成する。",
+        "comps": ["DurationStudent (k=5 Conv)", "ContextualLatentStudent (Token+Frame Conv)", "DecoderStudent (Piper-Lite / FSD-iSTFT)", "FsdConvNeXtBlock + rank-12 FiLM", "FactorizedSpectralHead", "MPD + MRSD", "C99 / Xtensa SIMD / WASM"],
+        "findings": [
+            "ライセンスは <b>GPL-3.0</b>（論文 arXiv:2608.21378 は CC BY 4.0）。",
+            "教師の Flow・確率的継続長・巨大 HiFi-GAN をすべて捨て、<b>明示的な潜在インターフェース</b>（192ch z-line または 40ch c-line）を境に Duration / Acoustic / Decoder の 3 生徒へ段階的に蒸留したのち結合微調整する。",
+            "品質向け <code>amy-en-1p46m</code>（1,454,284 params）は Duration 136K + Acoustic 318K + Piper-Lite Decoder 1.00M（8×8×4 の 3 段アップサンプル + 3 枝 <code>PiperResidualBank</code>）。",
+            "マイコン向け 567K 版はフレームレートの <code>FsdConvNeXtBlock</code>（depthwise k=7 + rank-12 FiLM）+ <code>FactorizedSpectralHead</code> + iSTFT で、転置畳み込みを完全に排除。",
+            "論文では統制容量実験により「出力表現ではなくデコーダ容量が音質階層の主因」と特定し、さらに狭い評価セットによる過大評価や、集約指標が歯擦音破綻を見逃す問題も報告している。",
+        ],
+        "cmp": ["PyTorch (4 段階蒸留 + 結合微調整)", "espeak-ng IPA 音素（WASM / ローカル）", "なし（決定論的 Conv 生徒）", "DurationStudent (Huber + 総長保存)", "Piper-Lite (HiFi-GAN 軽量版) / FSD-iSTFT", "ESP32-S3 (int8), WASM, Pure NumPy, Android"],
+        "snippets": [
+            snip("DurationStudent.forward（train_roota_piper_duration_student.py）",
+                 seg("sanoTTS", "tools/train_roota_piper_duration_student.py", "def forward(self, ids: torch.Tensor, mask: torch.Tensor) -> torch.Tensor:", "return log_duration * mask.to(dtype=log_duration.dtype)",
+                     hl=("self.embedding(ids)", "self.input_proj(", "for block in self.blocks:", "self.output(x)"))),
+            snip("ContextualLatentStudent.forward（train_roota_piper_latent_student.py）",
+                 seg("sanoTTS", "tools/train_roota_piper_latent_student.py", "token_x = self.embedding(ids).transpose(0, 1).unsqueeze(0)", "return self.output(x).squeeze(0).transpose(0, 1)",
+                     hl=("self.token_blocks", "torch.repeat_interleave(", "self.frame_blocks", "self.output(x)"))),
+            snip("FsdConvNeXtBlock + FiLM（src/saanotts/models/fsd.py）",
+                 seg("sanoTTS", "src/saanotts/models/fsd.py", "def forward(self, x: torch.Tensor, conditioning: torch.Tensor | None = None) -> torch.Tensor:", "return x + self.scale * residual",
+                     hl=("self.depthwise(x)", "self.film_out(self.film_reduce(conditioning))", "F.gelu(residual)", "self.scale * residual"))),
+            snip("PiperResidualBank（train_roota_piper_decoder_student.py）",
+                 seg("sanoTTS", "tools/train_roota_piper_decoder_student.py", "def forward(self, x: torch.Tensor) -> torch.Tensor:", "return branch_sum / float(self.scale_divisor)",
+                     after="class PiperResidualBank", hl=("for block in self.blocks:", "branch_sum / float(self.scale_divisor)"))),
+        ],
+    },
+    {
+        "id": "sanotts_jp", "name": "sanoTTS-jp", "task": "TTS", "fam": "conv", "grp": "vits", "row": 0.5, "col": 3,
+        "paper": False, "paperTxt": "なし (sanoTTS 論文の日本語再実装)", "nodeSub": "論文なし · 559K 日本語再実装",
+        "relatedPapers": [["sanotts", "蒸留レシピの原論文 (arXiv:2608.21378)"], ["mb_istft_vits", "教師 PiperPlus の Decoder"], ["vits", "VITS 系統の原点"]],
+        "repos": [["sanoTTS-jp", ""]],
+        "lineage": "MIT クリーンルーム再実装。PiperPlus を教師に 559K パラメータで漢字かな混じり文を ESP32-S3 上で合成",
+        "parents": [["sanotts", "日本語 MIT 再実装", "solid"], ["piperplus", "教師モデルとして蒸留", "idea"]],
+        "desc": "<code>arXiv:2608.21378</code> の蒸留レシピを GPL コードを参照せず <b>MIT で独立再実装</b>し、<b>PiperPlus（MB-iSTFT-VITS2）</b>を教師として日本語 57 音素（アクセント記号・無声化含む）に適用したプロジェクト。<b>559,008 パラメータ</b>（Duration 33K / Acoustic 195K / FSD-iSTFT Decoder 331K, int8 654 KB）+ 端末内 <b>13.7 MB 漢字辞書</b>（または 877 B かなテーブル）と依存ゼロ C99 コアで、M5Stack CoreS3（ESP32-S3）上で漢字かな交じり文から 22.05 kHz 音声をリアルタイム合成する（定常 xRT 0.473）。",
+        "comps": ["Erho (学習専用 192→64→40)", "Duration Dα (33K)", "Acoustic Aβ (195K, c-line 40ch)", "Decoder Gγ (331K, ConvNeXt1d + rank-12 FiLM + iSTFT)", "FirstDifferenceDiscriminator (3 スケール一次差分)", "端末内漢字辞書 13.7 MB / 877 B かな G2P", "依存ゼロ C99 + Xtensa PIE SIMD / WASM"],
+        "findings": [
+            "コードは <b>MIT ライセンス</b>（公式 <code>Ampixa/sanoTTS</code> の GPL コードを参照しないクリーンルーム再実装）。配布モデル重みは独自ライセンス（<code>LicenseRef-sanoTTS-jp-Model-1.0</code>）。",
+            "論文 Table I（英語 V=157 で 567,008 params）の層構成を完全再現し、日本語音素閉包 V=57 に絞ってちょうど <b>559,008 params</b>（delta 0）とした。",
+            "学習は Stage 1 (Duration) → Stage 2 (Acoustic + Eρ) → Stage 3 (Decoder + Eρ + FirstDifferenceDiscriminator) → Stage 4 (Predicted-code mixing 結合蒸留) の 4 段階。",
+            "識別器には波形の一次差分 <code>Δy[t] = y[t] - y[t-1]</code> を 3 スケールで見る <code>FirstDifferenceDiscriminator</code> を採用し、高周波・摩擦音の品質を保つ。",
+            "日本語固有の G2P 課題に対し、かな中間表現（<code>[</code> 上昇 / <code>]</code> 下降核 / <code>#</code> 句境界 / <code>°</code> 無声化）を共通形式とし、877 B テーブル（かな経路）と 438,750 語・13.7 MB mmap 辞書（漢字経路）の両方で PCM bit 一致を達成。",
+        ],
+        "cmp": ["PyTorch (4 段階蒸留 + Stage 4 結合 GAN)", "日本語 57 音素 + アクセント ([ ] # °) / 端末内辞書", "なし（決定論的 Conv 生徒 + 40ch c-line）", "Duration Dα (Huber + 自己整合総長保存)", "FSD ConvNeXt1d (rank-12 FiLM) + 低ランクヘッド + iSTFT", "依存ゼロ C99 (ESP32-S3 PIE, Arduino, WASM)"],
+        "snippets": [
+            snip("Duration / Acoustic / Erho（_param_reference.py）",
+                 seg("sanoTTS-jp", "src/saanotts_jp/_param_reference.py", "class Erho(nn.Module):", "return s.out(h)",
+                     hl=("class Erho", "class Duration", "class Acoustic", "torch.repeat_interleave("))),
+            snip("FSD Decoder + iSTFT（_param_reference.py）",
+                 seg("sanoTTS-jp", "src/saanotts_jp/_param_reference.py", "class Decoder(nn.Module):", "center=True, length=T * 256)",
+                     hl=("s.cup[i](s.cdown[i](c))", "s.hout(F.gelu(s.hdown(h)))", "torch.istft("))),
+            snip("FirstDifferenceDiscriminator（discriminator.py）",
+                 seg("sanoTTS-jp", "src/saanotts_jp/discriminator.py", "class FirstDifferenceDiscriminator(nn.Module):", "return outs, feats",
+                     hl=("torch.diff(wav, dim=-1)", "self.pool(h)", "self.forward_scales(wav)"))),
+            snip("Stage 4 結合蒸留 & Predicted-code mixing（train_student.py）",
+                 seg("sanoTTS-jp", "scripts/train_student.py", "def _gan_step(ctx, gen_params, disc, opt_g, opt_d, y_hat, y, c_pair=None):", "return loss, log, loss_d",
+                     hl=("joint_loss(", "discriminator_loss(", "clip_grad_norm_("))),
         ],
     },
 ]
@@ -662,6 +738,7 @@ PAPER_LICENSES = {
     "fish_speech": ("CC BY 4.0", "https://creativecommons.org/licenses/by/4.0/"),
     "limmits24": ("CC BY 4.0", "https://creativecommons.org/licenses/by/4.0/"),
     "deepfake26": ("CC BY 4.0", "https://creativecommons.org/licenses/by/4.0/"),
+    "sanotts": ("CC BY 4.0", "https://creativecommons.org/licenses/by/4.0/"),
     "openvoice": ("CC BY-NC-SA 4.0", "https://creativecommons.org/licenses/by-nc-sa/4.0/"),
     "jchar_tts": ("CC BY-NC-SA 4.0", "https://creativecommons.org/licenses/by-nc-sa/4.0/"),
     "melo_clone": ("CC BY-NC-SA 4.0", "https://creativecommons.org/licenses/by-nc-sa/4.0/"),

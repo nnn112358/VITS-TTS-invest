@@ -5,7 +5,7 @@ VITS 系 TTS（Text-to-Speech）モデルの PyTorch 実装調査・層別アー
 ## 公開ページ（GitHub Pages）
 
 - **系譜図**: https://nnn112358.github.io/VITS-TTS-invest/
-- **関連論文リスト（24 本）**: https://nnn112358.github.io/VITS-TTS-invest/papers.html
+- **関連論文リスト（25 本）**: https://nnn112358.github.io/VITS-TTS-invest/papers.html
 - **VITS vs VITS2 比較**: https://nnn112358.github.io/VITS-TTS-invest/vits_vs_vits2.html
 
 ## 構成
@@ -30,4 +30,4 @@ python3 tools/build_vits_viz.py
 ## ライセンス
 
 - **埋め込みソースコード**: `docs/index.html` および `docs/arch/*.html` に含まれる各モデル実装コードの著作権は原著者に帰属し、それぞれのライセンス（MIT / Apache-2.0 / GPL-3.0-or-later / AGPL-3.0）に従います。全リポジトリのライセンス全文は [`docs/licenses/README.md`](docs/licenses/README.md) に同梱しています。
-- **関連論文**: `docs/papers/` には CC BY 4.0 / CC BY-NC-SA 4.0 ライセンスの 6 本のみ日本語訳を収録し、その他の論文は arXiv 原文へリンクしています。
+- **関連論文**: `docs/papers/` には CC BY 4.0 / CC BY-NC-SA 4.0 ライセンスの 7 本のみ日本語訳を収録し、その他の論文は arXiv 原文へリンクしています。

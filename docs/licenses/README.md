@@ -19,3 +19,5 @@
 | `piper_rhasspy` | [rhasspy/piper](https://github.com/rhasspy/piper) | MIT | [piper_rhasspy_LICENSE.md.txt](piper_rhasspy_LICENSE.md.txt) |
 | `piper1-gpl` | [OHF-Voice/piper1-gpl](https://github.com/OHF-Voice/piper1-gpl) | GPL-3.0-or-later | [piper1-gpl_COPYING.txt](piper1-gpl_COPYING.txt) |
 | `piper-plus` | [ayutaz/piper-plus](https://github.com/ayutaz/piper-plus) | MIT | [piper-plus_LICENSE.md.txt](piper-plus_LICENSE.md.txt) |
+| `sanoTTS` | [Ampixa/sanoTTS](https://github.com/Ampixa/sanoTTS) | GPL-3.0 | [sanoTTS_LICENSE.txt](sanoTTS_LICENSE.txt) |
+| `sanoTTS-jp` | [ayutaz/sanoTTS-jp](https://github.com/ayutaz/sanoTTS-jp) | MIT（モデル重みは独自ライセンス） | [sanoTTS-jp_LICENSE.txt](sanoTTS-jp_LICENSE.txt), [sanoTTS-jp_LICENSE-MODEL.md.txt](sanoTTS-jp_LICENSE-MODEL.md.txt) |

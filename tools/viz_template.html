@@ -319,7 +319,7 @@ const licClass = l => /MIT|Apache/.test(l) ? "permissive" : /GPL/.test(l) ? "cop
 const MQ = matchMedia("(max-width: 820px), (max-width: 1000px) and (max-height: 520px)");  // スマホ用の組み方にする条件
 let NW, NH, CG, RH, PX, HD, GAP, GW;
 /** 上が VITS 系、下が VITS2 系。それぞれの中では、派生したモデルを右へ並べる */
-const sizes = () => { [NW, NH, CG, RH, PX, HD, GAP] = MQ.matches ? [106, 50, 21, 112, 7, 62, 34] : [168, 62, 124, 132, 14, 60, 50]; GW = 3 * NW + 2 * (CG + PX); };
+const sizes = () => { [NW, NH, CG, RH, PX, HD, GAP] = MQ.matches ? [106, 50, 21, 112, 7, 62, 34] : [168, 62, 124, 132, 14, 60, 50]; const nc = Math.max(...MODELS.map(m => m.col)) + 1; GW = nc * NW + (nc - 1) * CG + 2 * PX; };
 const boxH = n => HD + (n - 1) * RH + NH + (MQ.matches ? 32 : 24);
 const groupAt = k => k * (boxH(GROUPS[0][3]) + GAP);
 const at = m => [PX + m.col * (NW + CG), groupAt(GROUPS.findIndex(x => x[0] === m.grp)) + HD + m.row * RH];

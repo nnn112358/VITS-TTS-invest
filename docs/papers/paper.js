@@ -7,6 +7,7 @@
     { id: "jchar_tts", name: "VITS vs Style-Bert-VITS2", venue: "IEEE UEMCON 2025", role: "比較（日本語のキャラクター音声）", model: "sbv2", arxiv: "https://arxiv.org/abs/2505.17320", dir: "JCharTTS_2505.17320", lic: "CC BY-NC-SA 4.0", licUrl: "https://creativecommons.org/licenses/by-nc-sa/4.0/" },
     { id: "melo_clone", name: "翻訳と声の複製システム", venue: "Forum Acusticum 2025", role: "応用（30 分の音声で追加学習）", model: "melo", arxiv: "https://arxiv.org/abs/2507.02530", dir: "melo_clone_2507.02530", lic: "CC BY-NC-SA 4.0", licUrl: "https://creativecommons.org/licenses/by-nc-sa/4.0/" },
     { id: "deepfake26", name: "合成音声の検出", venue: "arXiv 2026", role: "応用（検出対象として使用）", model: "melo", arxiv: "https://arxiv.org/abs/2601.20510", dir: "tts_deepfake_2601.20510", lic: "CC BY 4.0", licUrl: "https://creativecommons.org/licenses/by/4.0/" },
+    { id: "sanotts", name: "sanoTTS", venue: "arXiv 2026", role: "派生（マイコン向け超軽量蒸留）", model: "sanotts", arxiv: "https://arxiv.org/abs/2608.21378", dir: "sanotts_2608.21378", lic: "CC BY 4.0", licUrl: "https://creativecommons.org/licenses/by/4.0/" },
   ];
 
   const curId = document.body.dataset.paper;

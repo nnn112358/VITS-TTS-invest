@@ -377,6 +377,16 @@ def use_masstts(utt: dict) -> None:
     mx.gloss(GLOSS)
 
 
+def use_sanotts(utt: dict, jp: bool = False) -> None:
+    """sanoTTS / sanoTTS-jp の説明モジュールを読み込む"""
+    if jp:
+        import sanotts_jp_explain as sx
+    else:
+        import sanotts_explain as sx
+    BERT.update(mod=sx, own=sx.rules(utt), utt=utt, vits=RULES)
+    sx.gloss(GLOSS)
+
+
 def news(mode: str, id: str) -> str | None:
     for v in NEW.values():
         if v[0].fullmatch(f"{mode[0]}:{id}"):

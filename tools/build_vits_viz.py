@@ -29,12 +29,14 @@ MI = MODEL == "mb_istft_vits"
 IS = MB or MI  # 4 帯域の iSTFT で波形を作るモデル
 DD = V2 or MI  # 継続長を、乱数を使わない DurationPredictor で決めるモデル
 MT = MODEL == "masstts"  # VITS の仲間ではないので、箱の定義は masstts_tree.py に分けてある
+SN = MODEL == "sanotts"  # sanoTTS (Piper-Lite / z-line)
+SJ = MODEL == "sanotts_jp"  # sanoTTS-jp (FSD-iSTFT / c-line)
 PP = MODEL == "piper_plus"
 PI = PP or MODEL == "piper"  # Piper の系統。識別器より先に Generator を更新する
 GC = BV or PP  # 話者ベクトル g を受け取るモデル
 DU = V2 or ML  # 継続長の識別器が畳み込みで、1 種類の予測だけを採点するモデル
 NM = V2 or BV  # Noise Scaled MAS を使うモデル
-REPO = ROOT / "repos" / {"vits": "vits", "vits2": "vits2_p0p4k", "bert_vits2": "Bert-VITS2", "style_bert_vits2": "Style-Bert-VITS2", "mb_istft_vits": "MB-iSTFT-VITS", "mb_istft_vits2": "MB-iSTFT-VITS2", "piper": "piper1-gpl", "piper_plus": "piper-plus", "melotts": "MeloTTS", "masstts": "MassTTS"}[MODEL]
+REPO = ROOT / "repos" / {"vits": "vits", "vits2": "vits2_p0p4k", "bert_vits2": "Bert-VITS2", "style_bert_vits2": "Style-Bert-VITS2", "mb_istft_vits": "MB-iSTFT-VITS", "mb_istft_vits2": "MB-iSTFT-VITS2", "piper": "piper1-gpl", "piper_plus": "piper-plus", "melotts": "MeloTTS", "masstts": "MassTTS", "sanotts": "sanoTTS", "sanotts_jp": "sanoTTS-jp"}[MODEL]
 OUT = ROOT / "docs" / "arch" / f"{MODEL}_architecture.html"
 TRACE = json.loads((HERE / f"{MODEL}_trace.json").read_text(encoding="utf-8"))
 
@@ -82,6 +84,8 @@ elif V2:
     ex.use_vits2()
 if MT:
     ex.use_masstts(TRACE["utt"])
+elif SN or SJ:
+    ex.use_sanotts(TRACE["utt"], jp=SJ)
 elif ML:
     ex.use_melo(TRACE["utt"])
 elif BV:
@@ -137,7 +141,7 @@ def find(file: str, rng: tuple[int, int], text: str, nth: int = 0) -> tuple[int,
     flat = lambda s: re.sub(r"\s", "", s)  # 空白と改行の入れ方はリポジトリごとに違うので無視する
     starts = lambda i: 0 <= flat("".join(lines[i - 1:i + 4])).find(flat(text)) < len(flat(lines[i - 1]))
     hits = [i for i in range(rng[0], rng[1] + 1) if starts(i)
-            and not lines[i - 1].lstrip().startswith(("def ", "cdef void", "cpdef void") + ("#",) * (rng[0] < rng[1]))]  # 定義行とコメントは除く
+            and (rng[0] == rng[1] or not lines[i - 1].lstrip().startswith(("def ", "cdef void", "cpdef void", "#")))]  # 定義行とコメントは除く
     if len(hits) <= nth:
         raise SystemExit(f"見つからない: {file}:{rng} {text!r} (nth={nth})")
     ln = hits[nth]
@@ -1245,7 +1249,7 @@ def resolve(nd: dict, mode: str, parent: str, owner: dict, mod: str, occ: int) -
             pats = nd["init"] or []
             if nd["m"] and name.startswith(mod):
                 attr = name[len(mod):].strip(".").split(".")[0]
-                pats = pats + [f"self.{attr} =", f"self.{attr}=", f"self.{attr}.append("]
+                pats = pats + [f"self.{attr} =", f"self.{attr}=", f"self.{attr}.append(", f"s.{attr} =", f"s.{attr}="]
                 if not any(p in l for p in pats for l in src(file)[init_rng[0] - 1:init_rng[1]]):
                     raise SystemExit(f"定義が見つからない: {name}")
             hits = []
@@ -1292,10 +1296,10 @@ def build(mode: str, sections: list[dict]) -> list[dict]:
         if "range" in s:
             a = find(s["file"], r, s["range"][0])[0]
             r = (a, find(s["file"], (a, r[1]), s["range"][1])[1])
-        owner = {"file": s["file"], "range": r, "qual": s["qual"], "key": f"|{s['qual']}"}
+        owner = {"file": s["file"], "range": r, "qual": s["qual"], "key": f"{s.get('mod', '')}|{s['qual']}"}
         used_keys[mode].add(owner["key"])
         res.append({"title": s["title"], "file": s["file"], "a": r[0], "b": r[1], "key": owner["key"], "qual": s["qual"],
-                    "nodes": [resolve(nd, mode, "", owner, "", 0) for nd in s["nodes"]]})
+                    "nodes": [resolve(nd, mode, "", owner, s.get("mod", ""), 0) for nd in s["nodes"]]})
     return res
 
 
@@ -1364,6 +1368,12 @@ def pack(trace: dict) -> tuple[list, str]:
 if MT:
     import masstts_tree
     train_tree, infer_tree = masstts_tree.trees(n, T, F)
+elif SN:
+    import sanotts_tree
+    train_tree, infer_tree = sanotts_tree.trees(n, T, F)
+elif SJ:
+    import sanotts_jp_tree
+    train_tree, infer_tree = sanotts_jp_tree.trees(n, T, F)
 TREES = {"train": build("train", train_tree()), "infer": build("infer", infer_tree())}
 
 
@@ -1413,6 +1423,10 @@ elif BV:
 
 if MT:
     PAGE = masstts_tree.page(TRACE["utt"])
+elif SN:
+    PAGE = sanotts_tree.page(TRACE["utt"])
+elif SJ:
+    PAGE = sanotts_jp_tree.page(TRACE["utt"])
 
 
 def main() -> None:
