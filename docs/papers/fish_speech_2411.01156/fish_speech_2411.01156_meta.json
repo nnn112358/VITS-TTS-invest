@@ -1,0 +1,1397 @@
+{
+  "table_of_contents": [
+    {
+      "title": "FISH-SPEECH: LEVERAGING LARGE LANGUAGE MODELS FOR\nADVANCED MULTILINGUAL TEXT-TO-SPEECH SYNTHESIS",
+      "heading_level": null,
+      "page_id": 0,
+      "polygon": [
+        [
+          76.5,
+          97.453125
+        ],
+        [
+          534.4520263671875,
+          97.453125
+        ],
+        [
+          534.4520263671875,
+          134.8634033203125
+        ],
+        [
+          76.5,
+          134.8634033203125
+        ]
+      ]
+    },
+    {
+      "title": "TECHNICAL REPORT",
+      "heading_level": null,
+      "page_id": 0,
+      "polygon": [
+        [
+          261.7734375,
+          159.328125
+        ],
+        [
+          350.2265625,
+          159.328125
+        ],
+        [
+          350.2265625,
+          169.322021484375
+        ],
+        [
+          261.7734375,
+          169.322021484375
+        ]
+      ]
+    },
+    {
+      "title": "ABSTRACT",
+      "heading_level": null,
+      "page_id": 0,
+      "polygon": [
+        [
+          277.2960205078125,
+          305.5078125
+        ],
+        [
+          334.7089538574219,
+          305.5078125
+        ],
+        [
+          334.7089538574219,
+          317.7723388671875
+        ],
+        [
+          277.2960205078125,
+          317.7723388671875
+        ]
+      ]
+    },
+    {
+      "title": "1 Introduction",
+      "heading_level": null,
+      "page_id": 0,
+      "polygon": [
+        [
+          71.12109375,
+          540.24609375
+        ],
+        [
+          154.81365966796875,
+          540.24609375
+        ],
+        [
+          154.81365966796875,
+          552.4013671875
+        ],
+        [
+          71.12109375,
+          552.4013671875
+        ]
+      ]
+    },
+    {
+      "title": "2 Related Work",
+      "heading_level": null,
+      "page_id": 1,
+      "polygon": [
+        [
+          71.12109375,
+          340.69921875
+        ],
+        [
+          161.09014892578125,
+          340.69921875
+        ],
+        [
+          161.09014892578125,
+          352.9723205566406
+        ],
+        [
+          71.12109375,
+          352.9723205566406
+        ]
+      ]
+    },
+    {
+      "title": "2.1 Text-to-Speech Systems",
+      "heading_level": null,
+      "page_id": 1,
+      "polygon": [
+        [
+          70.822265625,
+          366.5784912109375
+        ],
+        [
+          194.49017333984375,
+          366.5784912109375
+        ],
+        [
+          194.49017333984375,
+          376.54107666015625
+        ],
+        [
+          70.822265625,
+          376.54107666015625
+        ]
+      ]
+    },
+    {
+      "title": "2.2 Neural Vocoders",
+      "heading_level": null,
+      "page_id": 1,
+      "polygon": [
+        [
+          71.12109375,
+          456.71484375
+        ],
+        [
+          165.08056640625,
+          456.71484375
+        ],
+        [
+          165.08056640625,
+          466.755126953125
+        ],
+        [
+          71.12109375,
+          466.755126953125
+        ]
+      ]
+    },
+    {
+      "title": "2.3 Vector Quantization in Speech Synthesis",
+      "heading_level": null,
+      "page_id": 1,
+      "polygon": [
+        [
+          69.92578125,
+          579.7335052490234
+        ],
+        [
+          266.1112976074219,
+          579.7335052490234
+        ],
+        [
+          266.1112976074219,
+          589.6961059570312
+        ],
+        [
+          69.92578125,
+          589.6961059570312
+        ]
+      ]
+    },
+    {
+      "title": "2.4 Large Language Models in Speech Processing",
+      "heading_level": null,
+      "page_id": 1,
+      "polygon": [
+        [
+          70.5234375,
+          657.80859375
+        ],
+        [
+          288.6865539550781,
+          657.80859375
+        ],
+        [
+          288.6865539550781,
+          669.0010986328125
+        ],
+        [
+          70.5234375,
+          669.0010986328125
+        ]
+      ]
+    },
+    {
+      "title": "2.5 Multilingual Speech Synthesis",
+      "heading_level": null,
+      "page_id": 2,
+      "polygon": [
+        [
+          70.822265625,
+          74.25
+        ],
+        [
+          222.29580688476562,
+          74.25
+        ],
+        [
+          222.29580688476562,
+          84.279052734375
+        ],
+        [
+          70.822265625,
+          84.279052734375
+        ]
+      ]
+    },
+    {
+      "title": "3 Methods",
+      "heading_level": null,
+      "page_id": 2,
+      "polygon": [
+        [
+          70.822265625,
+          141.15234375
+        ],
+        [
+          134.4300537109375,
+          141.15234375
+        ],
+        [
+          134.4300537109375,
+          154.643310546875
+        ],
+        [
+          70.822265625,
+          154.643310546875
+        ]
+      ]
+    },
+    {
+      "title": "3.1 Dual Autoregressive Architecture in Fish-Speech",
+      "heading_level": null,
+      "page_id": 2,
+      "polygon": [
+        [
+          72.0,
+          509.30859375
+        ],
+        [
+          301.0800476074219,
+          509.30859375
+        ],
+        [
+          301.0800476074219,
+          519.463134765625
+        ],
+        [
+          72.0,
+          519.463134765625
+        ]
+      ]
+    },
+    {
+      "title": "3.1.1 Overview of the Dual-AR Architecture",
+      "heading_level": null,
+      "page_id": 2,
+      "polygon": [
+        [
+          71.12109375,
+          583.55859375
+        ],
+        [
+          266.22088623046875,
+          583.55859375
+        ],
+        [
+          266.22088623046875,
+          594.9931030273438
+        ],
+        [
+          71.12109375,
+          594.9931030273438
+        ]
+      ]
+    },
+    {
+      "title": "Slow Transformer",
+      "heading_level": null,
+      "page_id": 2,
+      "polygon": [
+        [
+          69.029296875,
+          645.43359375
+        ],
+        [
+          149.22012329101562,
+          645.43359375
+        ],
+        [
+          149.22012329101562,
+          656.8121032714844
+        ],
+        [
+          69.029296875,
+          656.8121032714844
+        ]
+      ]
+    },
+    {
+      "title": "Fast Transformer",
+      "heading_level": null,
+      "page_id": 3,
+      "polygon": [
+        [
+          70.822265625,
+          450.52734375
+        ],
+        [
+          146.84901428222656,
+          450.52734375
+        ],
+        [
+          146.84901428222656,
+          461.97509765625
+        ],
+        [
+          70.822265625,
+          461.97509765625
+        ]
+      ]
+    },
+    {
+      "title": "3.1.2 Advantages of the Dual-AR Architecture",
+      "heading_level": null,
+      "page_id": 3,
+      "polygon": [
+        [
+          71.12109375,
+          601.4165191650391
+        ],
+        [
+          275.187255859375,
+          601.4165191650391
+        ],
+        [
+          275.187255859375,
+          611.3791198730469
+        ],
+        [
+          71.12109375,
+          611.3791198730469
+        ]
+      ]
+    },
+    {
+      "title": "3.2 Firefly-GAN",
+      "heading_level": null,
+      "page_id": 4,
+      "polygon": [
+        [
+          70.5,
+          132.0
+        ],
+        [
+          148.5,
+          132.0
+        ],
+        [
+          148.5,
+          141.5390625
+        ],
+        [
+          70.5,
+          141.5390625
+        ]
+      ]
+    },
+    {
+      "title": "3.2.1 Firefly Generator",
+      "heading_level": null,
+      "page_id": 4,
+      "polygon": [
+        [
+          70.224609375,
+          450.52734375
+        ],
+        [
+          177.75,
+          450.52734375
+        ],
+        [
+          177.75,
+          461.25
+        ],
+        [
+          70.224609375,
+          461.25
+        ]
+      ]
+    },
+    {
+      "title": "3.2.2 Quantization Techniques",
+      "heading_level": null,
+      "page_id": 4,
+      "polygon": [
+        [
+          70.5,
+          576.75
+        ],
+        [
+          208.5,
+          576.75
+        ],
+        [
+          208.5,
+          585.87890625
+        ],
+        [
+          70.5,
+          585.87890625
+        ]
+      ]
+    },
+    {
+      "title": "Downsampling",
+      "heading_level": null,
+      "page_id": 4,
+      "polygon": [
+        [
+          70.5,
+          644.25
+        ],
+        [
+          136.5,
+          644.25
+        ],
+        [
+          136.5,
+          653.94140625
+        ],
+        [
+          70.5,
+          653.94140625
+        ]
+      ]
+    },
+    {
+      "title": "GFSQ Process",
+      "heading_level": null,
+      "page_id": 4,
+      "polygon": [
+        [
+          70.5,
+          711.75
+        ],
+        [
+          134.25,
+          711.75
+        ],
+        [
+          134.25,
+          722.00390625
+        ],
+        [
+          70.5,
+          722.00390625
+        ]
+      ]
+    },
+    {
+      "title": "Reconstruct the Quantized Downsampled Tensor",
+      "heading_level": null,
+      "page_id": 5,
+      "polygon": [
+        [
+          70.5,
+          219.0
+        ],
+        [
+          280.5,
+          219.0
+        ],
+        [
+          280.5,
+          228.9375
+        ],
+        [
+          70.5,
+          228.9375
+        ]
+      ]
+    },
+    {
+      "title": "Upsampling",
+      "heading_level": null,
+      "page_id": 5,
+      "polygon": [
+        [
+          70.5,
+          289.265625
+        ],
+        [
+          123.75,
+          289.265625
+        ],
+        [
+          123.75,
+          298.546875
+        ],
+        [
+          70.5,
+          298.546875
+        ]
+      ]
+    },
+    {
+      "title": "3.2.3 Conclusion",
+      "heading_level": null,
+      "page_id": 5,
+      "polygon": [
+        [
+          70.5,
+          387.0
+        ],
+        [
+          149.25,
+          387.0
+        ],
+        [
+          149.25,
+          395.61328125
+        ],
+        [
+          70.5,
+          395.61328125
+        ]
+      ]
+    },
+    {
+      "title": "4 Training and Inference",
+      "heading_level": null,
+      "page_id": 5,
+      "polygon": [
+        [
+          70.822265625,
+          503.12109375
+        ],
+        [
+          208.5,
+          503.12109375
+        ],
+        [
+          208.5,
+          513.75
+        ],
+        [
+          70.822265625,
+          513.75
+        ]
+      ]
+    },
+    {
+      "title": "4.1 Training",
+      "heading_level": null,
+      "page_id": 5,
+      "polygon": [
+        [
+          70.5,
+          527.87109375
+        ],
+        [
+          132.0,
+          527.87109375
+        ],
+        [
+          132.0,
+          537.0
+        ],
+        [
+          70.5,
+          537.0
+        ]
+      ]
+    },
+    {
+      "title": "4.2 Inference",
+      "heading_level": null,
+      "page_id": 5,
+      "polygon": [
+        [
+          70.5,
+          629.96484375
+        ],
+        [
+          135.0,
+          629.96484375
+        ],
+        [
+          135.0,
+          639.75
+        ],
+        [
+          70.5,
+          639.75
+        ]
+      ]
+    },
+    {
+      "title": "5 Dataset",
+      "heading_level": null,
+      "page_id": 6,
+      "polygon": [
+        [
+          70.822265625,
+          72.703125
+        ],
+        [
+          128.4405059814453,
+          72.703125
+        ],
+        [
+          128.4405059814453,
+          84.7423095703125
+        ],
+        [
+          70.822265625,
+          84.7423095703125
+        ]
+      ]
+    },
+    {
+      "title": "6 Experimental Evaluation",
+      "heading_level": null,
+      "page_id": 6,
+      "polygon": [
+        [
+          69.626953125,
+          196.06640625
+        ],
+        [
+          218.3436279296875,
+          196.06640625
+        ],
+        [
+          218.3436279296875,
+          208.56634521484375
+        ],
+        [
+          69.626953125,
+          208.56634521484375
+        ]
+      ]
+    },
+    {
+      "title": "6.1 Word Error Rate Analysis",
+      "heading_level": null,
+      "page_id": 6,
+      "polygon": [
+        [
+          70.822265625,
+          290.73150634765625
+        ],
+        [
+          206.66445922851562,
+          290.73150634765625
+        ],
+        [
+          206.66445922851562,
+          300.694091796875
+        ],
+        [
+          70.822265625,
+          300.694091796875
+        ]
+      ]
+    },
+    {
+      "title": "6.2 Speaker Similarity Analysis",
+      "heading_level": null,
+      "page_id": 6,
+      "polygon": [
+        [
+          70.5234375,
+          496.7955322265625
+        ],
+        [
+          212.7715301513672,
+          496.7955322265625
+        ],
+        [
+          212.7715301513672,
+          506.75811767578125
+        ],
+        [
+          70.5234375,
+          506.75811767578125
+        ]
+      ]
+    },
+    {
+      "title": "6.3 Perceptual Quality Assessment",
+      "heading_level": null,
+      "page_id": 7,
+      "polygon": [
+        [
+          71.12109375,
+          185.23828125
+        ],
+        [
+          225.75279235839844,
+          185.23828125
+        ],
+        [
+          225.75279235839844,
+          195.75311279296875
+        ],
+        [
+          71.12109375,
+          195.75311279296875
+        ]
+      ]
+    },
+    {
+      "title": "7 Conclusion",
+      "heading_level": null,
+      "page_id": 7,
+      "polygon": [
+        [
+          71.12109375,
+          424.12615966796875
+        ],
+        [
+          147.06671142578125,
+          424.12615966796875
+        ],
+        [
+          147.06671142578125,
+          436.08135986328125
+        ],
+        [
+          71.12109375,
+          436.08135986328125
+        ]
+      ]
+    },
+    {
+      "title": "8 Future Work",
+      "heading_level": null,
+      "page_id": 7,
+      "polygon": [
+        [
+          71.12109375,
+          540.24609375
+        ],
+        [
+          156.8938751220703,
+          540.24609375
+        ],
+        [
+          156.8938751220703,
+          552.5283355712891
+        ],
+        [
+          71.12109375,
+          552.5283355712891
+        ]
+      ]
+    },
+    {
+      "title": "References",
+      "heading_level": null,
+      "page_id": 7,
+      "polygon": [
+        [
+          70.224609375,
+          645.43359375
+        ],
+        [
+          127.54386138916016,
+          645.43359375
+        ],
+        [
+          127.54386138916016,
+          658.0663604736328
+        ],
+        [
+          70.224609375,
+          658.0663604736328
+        ]
+      ]
+    },
+    {
+      "title": "A Training Details",
+      "heading_level": null,
+      "page_id": 9,
+      "polygon": [
+        [
+          69.626953125,
+          510.608154296875
+        ],
+        [
+          175.06576538085938,
+          510.608154296875
+        ],
+        [
+          175.06576538085938,
+          522.5633544921875
+        ],
+        [
+          69.626953125,
+          522.5633544921875
+        ]
+      ]
+    },
+    {
+      "title": "Optimization:",
+      "heading_level": null,
+      "page_id": 9,
+      "polygon": [
+        [
+          70.224609375,
+          557.9695129394531
+        ],
+        [
+          131.7755889892578,
+          557.9695129394531
+        ],
+        [
+          131.7755889892578,
+          567.9321136474609
+        ],
+        [
+          70.224609375,
+          567.9321136474609
+        ]
+      ]
+    },
+    {
+      "title": "Training Config:",
+      "heading_level": null,
+      "page_id": 9,
+      "polygon": [
+        [
+          71.71875,
+          629.96484375
+        ],
+        [
+          142.95364379882812,
+          629.96484375
+        ],
+        [
+          142.95364379882812,
+          640.1341094970703
+        ],
+        [
+          71.71875,
+          640.1341094970703
+        ]
+      ]
+    }
+  ],
+  "page_stats": [
+    {
+      "page_id": 0,
+      "text_extraction_method": "pdftext",
+      "block_counts": [
+        [
+          "Span",
+          176
+        ],
+        [
+          "Line",
+          42
+        ],
+        [
+          "Text",
+          9
+        ],
+        [
+          "SectionHeader",
+          4
+        ],
+        [
+          "PageHeader",
+          1
+        ]
+      ],
+      "block_metadata": {
+        "llm_request_count": 0,
+        "llm_error_count": 0,
+        "llm_tokens_used": 0,
+        "previous_text": "",
+        "previous_type": "",
+        "previous_order": 0
+      }
+    },
+    {
+      "page_id": 1,
+      "text_extraction_method": "pdftext",
+      "block_counts": [
+        [
+          "Span",
+          169
+        ],
+        [
+          "Line",
+          47
+        ],
+        [
+          "Text",
+          8
+        ],
+        [
+          "SectionHeader",
+          5
+        ],
+        [
+          "ListItem",
+          3
+        ],
+        [
+          "PageHeader",
+          1
+        ],
+        [
+          "PageFooter",
+          1
+        ],
+        [
+          "ListGroup",
+          1
+        ]
+      ],
+      "block_metadata": {
+        "llm_request_count": 0,
+        "llm_error_count": 0,
+        "llm_tokens_used": 0,
+        "previous_text": "",
+        "previous_type": "",
+        "previous_order": 0
+      }
+    },
+    {
+      "page_id": 2,
+      "text_extraction_method": "pdftext",
+      "block_counts": [
+        [
+          "Span",
+          119
+        ],
+        [
+          "Line",
+          34
+        ],
+        [
+          "Text",
+          8
+        ],
+        [
+          "SectionHeader",
+          5
+        ],
+        [
+          "PageHeader",
+          1
+        ],
+        [
+          "Figure",
+          1
+        ],
+        [
+          "Caption",
+          1
+        ],
+        [
+          "PageFooter",
+          1
+        ],
+        [
+          "FigureGroup",
+          1
+        ],
+        [
+          "Reference",
+          1
+        ]
+      ],
+      "block_metadata": {
+        "llm_request_count": 0,
+        "llm_error_count": 0,
+        "llm_tokens_used": 0,
+        "previous_text": "",
+        "previous_type": "",
+        "previous_order": 0
+      }
+    },
+    {
+      "page_id": 3,
+      "text_extraction_method": "pdftext",
+      "block_counts": [
+        [
+          "Span",
+          213
+        ],
+        [
+          "Line",
+          32
+        ],
+        [
+          "Text",
+          6
+        ],
+        [
+          "Equation",
+          5
+        ],
+        [
+          "ListItem",
+          3
+        ],
+        [
+          "SectionHeader",
+          2
+        ],
+        [
+          "PageHeader",
+          1
+        ],
+        [
+          "Figure",
+          1
+        ],
+        [
+          "Caption",
+          1
+        ],
+        [
+          "PageFooter",
+          1
+        ],
+        [
+          "FigureGroup",
+          1
+        ],
+        [
+          "ListGroup",
+          1
+        ],
+        [
+          "Reference",
+          1
+        ]
+      ],
+      "block_metadata": {
+        "llm_request_count": 0,
+        "llm_error_count": 0,
+        "llm_tokens_used": 0,
+        "previous_text": "",
+        "previous_type": "",
+        "previous_order": 0
+      }
+    },
+    {
+      "page_id": 4,
+      "text_extraction_method": "surya",
+      "block_counts": [
+        [
+          "Line",
+          54
+        ],
+        [
+          "Span",
+          26
+        ],
+        [
+          "Text",
+          7
+        ],
+        [
+          "SectionHeader",
+          5
+        ],
+        [
+          "PageHeader",
+          1
+        ],
+        [
+          "Figure",
+          1
+        ],
+        [
+          "Caption",
+          1
+        ],
+        [
+          "Equation",
+          1
+        ],
+        [
+          "PageFooter",
+          1
+        ],
+        [
+          "FigureGroup",
+          1
+        ]
+      ],
+      "block_metadata": {
+        "llm_request_count": 0,
+        "llm_error_count": 0,
+        "llm_tokens_used": 0,
+        "previous_text": "",
+        "previous_type": "",
+        "previous_order": 0
+      }
+    },
+    {
+      "page_id": 5,
+      "text_extraction_method": "surya",
+      "block_counts": [
+        [
+          "Line",
+          69
+        ],
+        [
+          "Span",
+          37
+        ],
+        [
+          "Text",
+          11
+        ],
+        [
+          "Equation",
+          6
+        ],
+        [
+          "SectionHeader",
+          6
+        ],
+        [
+          "ListItem",
+          2
+        ],
+        [
+          "PageHeader",
+          1
+        ],
+        [
+          "PageFooter",
+          1
+        ],
+        [
+          "ListGroup",
+          1
+        ]
+      ],
+      "block_metadata": {
+        "llm_request_count": 0,
+        "llm_error_count": 0,
+        "llm_tokens_used": 0,
+        "previous_text": "",
+        "previous_type": "",
+        "previous_order": 0
+      }
+    },
+    {
+      "page_id": 6,
+      "text_extraction_method": "pdftext",
+      "block_counts": [
+        [
+          "Span",
+          106
+        ],
+        [
+          "Line",
+          44
+        ],
+        [
+          "TableCell",
+          21
+        ],
+        [
+          "Reference",
+          5
+        ],
+        [
+          "SectionHeader",
+          4
+        ],
+        [
+          "Text",
+          4
+        ],
+        [
+          "Footnote",
+          3
+        ],
+        [
+          "PageHeader",
+          2
+        ],
+        [
+          "Table",
+          2
+        ],
+        [
+          "Caption",
+          2
+        ],
+        [
+          "TableGroup",
+          2
+        ],
+        [
+          "PageFooter",
+          1
+        ]
+      ],
+      "block_metadata": {
+        "llm_request_count": 0,
+        "llm_error_count": 0,
+        "llm_tokens_used": 0,
+        "previous_text": "",
+        "previous_type": "",
+        "previous_order": 0
+      }
+    },
+    {
+      "page_id": 7,
+      "text_extraction_method": "pdftext",
+      "block_counts": [
+        [
+          "Span",
+          108
+        ],
+        [
+          "Line",
+          47
+        ],
+        [
+          "TableCell",
+          12
+        ],
+        [
+          "Text",
+          6
+        ],
+        [
+          "SectionHeader",
+          4
+        ],
+        [
+          "Reference",
+          2
+        ],
+        [
+          "PageHeader",
+          1
+        ],
+        [
+          "Table",
+          1
+        ],
+        [
+          "Caption",
+          1
+        ],
+        [
+          "PageFooter",
+          1
+        ],
+        [
+          "TableGroup",
+          1
+        ]
+      ],
+      "block_metadata": {
+        "llm_request_count": 0,
+        "llm_error_count": 0,
+        "llm_tokens_used": 0,
+        "previous_text": "",
+        "previous_type": "",
+        "previous_order": 0
+      }
+    },
+    {
+      "page_id": 8,
+      "text_extraction_method": "pdftext",
+      "block_counts": [
+        [
+          "Span",
+          170
+        ],
+        [
+          "Line",
+          52
+        ],
+        [
+          "ListItem",
+          22
+        ],
+        [
+          "Reference",
+          22
+        ],
+        [
+          "PageHeader",
+          1
+        ],
+        [
+          "PageFooter",
+          1
+        ],
+        [
+          "ListGroup",
+          1
+        ]
+      ],
+      "block_metadata": {
+        "llm_request_count": 0,
+        "llm_error_count": 0,
+        "llm_tokens_used": 0,
+        "previous_text": "",
+        "previous_type": "",
+        "previous_order": 0
+      }
+    },
+    {
+      "page_id": 9,
+      "text_extraction_method": "pdftext",
+      "block_counts": [
+        [
+          "Span",
+          177
+        ],
+        [
+          "Line",
+          49
+        ],
+        [
+          "ListItem",
+          19
+        ],
+        [
+          "Reference",
+          13
+        ],
+        [
+          "SectionHeader",
+          3
+        ],
+        [
+          "ListGroup",
+          3
+        ],
+        [
+          "PageHeader",
+          2
+        ],
+        [
+          "Text",
+          1
+        ],
+        [
+          "PageFooter",
+          1
+        ]
+      ],
+      "block_metadata": {
+        "llm_request_count": 0,
+        "llm_error_count": 0,
+        "llm_tokens_used": 0,
+        "previous_text": "",
+        "previous_type": "",
+        "previous_order": 0
+      }
+    }
+  ],
+  "debug_data_path": "debug_data/fish_speech_2411.01156"
+}

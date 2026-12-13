@@ -1,0 +1,757 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>関連論文リスト — VITS 系 TTS モデル系譜</title>
+<style>
+/* 共通デザインシステム（tts_lineage_viz.html / papers/paper.css と統一） */
+*, *::before, *::after { box-sizing: border-box; }
+[hidden] { display: none !important; }
+:root {
+  --bg: #ffffff;
+  --surface: #ffffff;
+  --fg: #0b0b0b;
+  --muted: #666666;
+  --line: #e5e5e5;
+  --line-soft: #f0f0f0;
+  --op: #f5f5f5;
+  --rule: #cfcfcf;
+  --pane-head: #fafafa;
+  --accent: #ffc83d;
+  --accent-soft: #fff3c4;
+  --accent-ink: #8a5a00;
+  --hot: #ececec;
+  --link: #246eb5;
+  --sans: system-ui, -apple-system, "Segoe UI", Inter, "Hiragino Sans", "Noto Sans JP", sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  --conv: #4c8a34; --conv-soft: #dcefd3;
+  --attention: #7c4dba; --attention-soft: #ece4f7;
+  --ff: #2f7fb5; --ff-soft: #d3eaf7;
+  --router: #d0661f; --router-soft: #fbe2d2;
+  --output: #23877b; --output-soft: #d4efe9;
+  --structure: #7a7a7a; --structure-soft: #ececec;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0b0b0b;
+    --surface: #131316;
+    --fg: #f2f2f5;
+    --muted: #9c9ca6;
+    --line: #26262b;
+    --line-soft: #1c1c21;
+    --op: #1a1a1f;
+    --rule: #3a3a42;
+    --pane-head: #111114;
+    --accent-soft: #3a2e0a;
+    --accent-ink: #ffd666;
+    --hot: #232329;
+    --link: #6fb6e6;
+    --conv: #86c96b; --conv-soft: #182e12;
+    --attention: #b896e8; --attention-soft: #2c2140;
+    --ff: #6fb6e6; --ff-soft: #10283a;
+    --router: #f08a4a; --router-soft: #3b2214;
+    --output: #5cc6b6; --output-soft: #0f2e2a;
+    --structure: #a3a3a3; --structure-soft: #1f1f1f;
+  }
+}
+
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  color: var(--fg);
+  background: var(--bg);
+  font: 14px/1.65 var(--sans);
+  min-height: 100vh;
+}
+a { color: var(--link); }
+
+.fam-conv { --fam: var(--conv); --fam-soft: var(--conv-soft); }
+.fam-attention { --fam: var(--attention); --fam-soft: var(--attention-soft); }
+.fam-ff { --fam: var(--ff); --fam-soft: var(--ff-soft); }
+.fam-router { --fam: var(--router); --fam-soft: var(--router-soft); }
+.fam-output { --fam: var(--output); --fam-soft: var(--output-soft); }
+.fam-structure { --fam: var(--structure); --fam-soft: var(--structure-soft); }
+
+/* ---------- 上部ナビゲーションバー ---------- */
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 10px;
+  padding: 8px 16px;
+  background: color-mix(in srgb, var(--pane-head) 92%, transparent);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border-bottom: 1px solid var(--line);
+}
+.topbar-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 11px;
+  border-radius: 999px;
+  background: var(--fg);
+  color: var(--bg);
+  text-decoration: none;
+  font: 700 12px var(--sans);
+  white-space: nowrap;
+}
+.topbar-back:hover { opacity: .85; }
+.topbar-title {
+  font: 700 14px var(--sans);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.count-pill {
+  font: 600 11px var(--mono);
+  color: var(--muted);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 2px 9px;
+  white-space: nowrap;
+}
+.topbar-right {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.seg {
+  display: inline-flex;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  overflow: hidden;
+  background: var(--surface);
+}
+.seg button {
+  font: 500 11.5px var(--sans);
+  color: var(--muted);
+  background: transparent;
+  border: 0;
+  padding: 3px 10px;
+  height: 26px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.seg button + button { border-left: 1px solid var(--line); }
+.seg button.active { background: var(--fg); color: var(--bg); font-weight: 600; }
+
+/* ---------- メインコンテナ ---------- */
+.wrap {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 20px 18px 48px;
+}
+
+.hero {
+  margin-bottom: 16px;
+}
+.hero h1 {
+  margin: 0 0 4px;
+  font: 700 22px/1.3 var(--sans);
+}
+.hero p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+/* ---------- フィルタ・検索バー ---------- */
+.controls {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 14px;
+  margin-bottom: 18px;
+  background: var(--pane-head);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.ctrl-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.search-box {
+  position: relative;
+  flex: 1 1 240px;
+  min-width: 200px;
+}
+.search-box input {
+  width: 100%;
+  height: 34px;
+  padding: 0 30px 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--fg);
+  font: 13px var(--sans);
+  outline: none;
+}
+.search-box input:focus {
+  border-color: var(--accent-ink);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 25%, transparent);
+}
+.search-clear {
+  position: absolute;
+  right: 6px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 22px;
+  height: 22px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--op);
+  color: var(--muted);
+  font: 700 13px/22px var(--sans);
+  cursor: pointer;
+  padding: 0;
+}
+.search-clear:hover { color: var(--fg); background: var(--hot); }
+
+.ctrl-select {
+  height: 34px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--fg);
+  font: 500 12.5px var(--sans);
+  cursor: pointer;
+}
+.cat-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+.cat-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font: 500 12px var(--sans);
+  color: var(--fg);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 3px 11px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.cat-pill:hover { background: var(--op); border-color: var(--rule); }
+.cat-pill.active {
+  background: var(--fg);
+  color: var(--bg);
+  border-color: var(--fg);
+  font-weight: 600;
+}
+.cat-pill .cnt {
+  font: 600 10.5px var(--mono);
+  opacity: .75;
+}
+.cat-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--fam, var(--muted));
+}
+.cat-pill.active .cat-dot { background: var(--accent); }
+
+.reset-btn {
+  margin-left: auto;
+  font: 500 11.5px var(--sans);
+  color: var(--muted);
+  background: transparent;
+  border: 1px dashed var(--rule);
+  border-radius: 999px;
+  padding: 3px 10px;
+  cursor: pointer;
+}
+.reset-btn:hover { color: var(--fg); border-color: var(--fg); }
+
+/* ---------- カード表示 ---------- */
+.grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 15px 16px 14px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  transition: border-color .15s, box-shadow .15s;
+}
+.card:hover {
+  border-color: var(--rule);
+  box-shadow: 0 3px 12px rgb(0 0 0 / .05);
+}
+.card-top {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.role-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font: 600 11px var(--sans);
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--fam-soft);
+  color: var(--fam);
+  border: 1px solid color-mix(in srgb, var(--fam) 38%, transparent);
+}
+.venue {
+  font: 600 11px var(--mono);
+  color: var(--muted);
+  background: var(--op);
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  padding: 1px 7px;
+}
+.arxiv-id {
+  margin-left: auto;
+  font: 500 11px var(--mono);
+  color: var(--muted);
+  text-decoration: none;
+}
+.arxiv-id:hover { color: var(--link); text-decoration: underline; }
+
+.card-title {
+  margin: 0;
+  font: 700 15.5px/1.45 var(--sans);
+}
+.card-title a {
+  color: var(--fg);
+  text-decoration: none;
+}
+.card-title a:hover {
+  color: var(--link);
+  text-decoration: underline;
+}
+.card-short {
+  display: inline-block;
+  font: 700 12px var(--mono);
+  color: var(--accent-ink);
+  background: var(--accent-soft);
+  padding: 0 6px;
+  border-radius: 4px;
+  margin-right: 6px;
+  vertical-align: 1px;
+}
+.en-title {
+  margin: -2px 0 0;
+  font: 12px/1.45 var(--sans);
+  color: var(--muted);
+}
+.authors {
+  margin: 0;
+  font: 11.5px/1.4 var(--sans);
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.abs-wrap {
+  margin: 2px 0 0;
+}
+.abs {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.65;
+  color: color-mix(in srgb, var(--fg) 85%, var(--muted));
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.abs.open {
+  display: block;
+  -webkit-line-clamp: unset;
+}
+.abs-toggle {
+  margin-top: 3px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--link);
+  font: 600 11.5px var(--sans);
+  cursor: pointer;
+}
+.abs-toggle:hover { text-decoration: underline; }
+
+.card-foot {
+  margin-top: auto;
+  padding-top: 10px;
+  border-top: 1px solid var(--line-soft);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  align-items: center;
+}
+.chips-lbl {
+  font: 600 10.5px var(--sans);
+  color: var(--muted);
+  margin-right: 2px;
+}
+.mchip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font: 600 11px var(--sans);
+  padding: 2px 8px;
+  border-radius: 6px;
+  border: 1px solid color-mix(in srgb, var(--fam) 45%, var(--line));
+  background: var(--fam-soft);
+  color: var(--fg);
+  text-decoration: none;
+}
+.mchip:hover { filter: brightness(.94); text-decoration: none; }
+
+.actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.paper-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font: 700 12px var(--sans);
+  padding: 5px 13px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+  border: 1px solid color-mix(in srgb, var(--accent-ink) 38%, transparent);
+  text-decoration: none;
+  white-space: nowrap;
+}
+.paper-btn:hover { background: var(--accent); color: #1a1200; }
+.sub-link {
+  font: 500 11.5px var(--mono);
+  color: var(--muted);
+  text-decoration: none;
+  padding: 3px 7px;
+  border-radius: 6px;
+  border: 1px solid var(--line);
+  background: var(--op);
+}
+.sub-link:hover { color: var(--fg); border-color: var(--rule); }
+
+/* ---------- テーブル表示 ---------- */
+.table-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+}
+.tbl {
+  border-collapse: collapse;
+  width: 100%;
+  min-width: 820px;
+  font-size: 12.5px;
+}
+.tbl th {
+  text-align: left;
+  font: 700 11px var(--sans);
+  color: var(--muted);
+  background: var(--pane-head);
+  padding: 9px 11px;
+  border-bottom: 1px solid var(--rule);
+  white-space: nowrap;
+}
+.tbl td {
+  padding: 9px 11px;
+  border-bottom: 1px solid var(--line-soft);
+  vertical-align: top;
+  line-height: 1.55;
+}
+.tbl tbody tr:last-child td { border-bottom: 0; }
+.tbl tbody tr:hover td { background: var(--hot); }
+.tbl .t-name { font-weight: 700; white-space: nowrap; }
+.tbl .t-title { font-weight: 600; color: var(--fg); text-decoration: none; }
+.tbl .t-title:hover { color: var(--link); text-decoration: underline; }
+.tbl .t-en { font-size: 11.5px; color: var(--muted); margin-top: 2px; }
+.tbl .t-links { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 5px; }
+
+/* ---------- 空状態 ---------- */
+.empty {
+  text-align: center;
+  padding: 48px 16px;
+  color: var(--muted);
+  border: 1px dashed var(--rule);
+  border-radius: 12px;
+}
+.empty b { display: block; color: var(--fg); margin-bottom: 6px; font-size: 15px; }
+
+/* ---------- レスポンシブ ---------- */
+@media (max-width: 860px) {
+  .grid { grid-template-columns: 1fr; }
+}
+@media (max-width: 640px) {
+  .topbar { padding: 8px 12px; }
+  .wrap { padding: 14px 12px 36px; }
+  .hero h1 { font-size: 19px; }
+  .ctrl-select { flex: 1 1 130px; }
+  .table-wrap { border: 0; background: transparent; overflow: visible; }
+  .tbl { min-width: 0; display: block; }
+  .tbl thead { display: none; }
+  .tbl tbody, .tbl tr, .tbl td { display: block; width: auto; }
+  .tbl tr {
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: var(--surface);
+    padding: 10px 12px;
+    margin-bottom: 10px;
+  }
+  .tbl td { border: 0; padding: 3px 0; }
+  .tbl tbody tr:hover td { background: none; }
+}
+</style>
+</head>
+<body>
+<nav class="topbar" aria-label="ナビゲーション">
+  <a class="topbar-back" href="index.html">← 系譜図</a>
+  <span class="topbar-title">関連論文リスト <span class="count-pill" id="count-pill"></span></span>
+  <div class="topbar-right">
+    <span class="seg" role="tablist" aria-label="表示切替">
+      <button type="button" id="view-card" class="active" role="tab">カード</button>
+      <button type="button" id="view-table" role="tab">一覧表</button>
+    </span>
+  </div>
+</nav>
+
+<main class="wrap">
+  <header class="hero">
+    <h1>VITS 系 TTS 関連論文リスト</h1>
+    <p>系譜図に掲載したモデルの元論文・前駆研究・部品・比較・応用論文の一覧です。CC ライセンス論文（6 本）は日本語訳を収録し、その他の論文は arXiv 原文へリンクしています。</p>
+  </header>
+
+  <section class="controls" aria-label="検索と絞り込み">
+    <div class="ctrl-row">
+      <div class="search-box">
+        <input type="search" id="q" placeholder="タイトル・論文名・著者・概要・学会で検索（/ でフォーカス）" autocomplete="off">
+        <button type="button" class="search-clear" id="q-clear" hidden aria-label="検索をクリア">×</button>
+      </div>
+      <select class="ctrl-select" id="model-sel" aria-label="関連モデルで絞り込み"></select>
+      <select class="ctrl-select" id="sort-sel" aria-label="並び替え">
+        <option value="order">系譜順（デフォルト）</option>
+        <option value="year_desc">発表年：新しい順</option>
+        <option value="year_asc">発表年：古い順</option>
+        <option value="name">論文名（A→Z）</option>
+      </select>
+    </div>
+    <div class="ctrl-row">
+      <div class="cat-pills" id="cat-pills" role="tablist" aria-label="カテゴリで絞り込み"></div>
+      <button type="button" class="reset-btn" id="reset-btn" hidden>条件をリセット</button>
+    </div>
+  </section>
+
+  <div id="list-root"></div>
+</main>
+
+<script>
+/* データは tools/build_viz.py が生成して埋め込む */
+const DATA = {"papers": [{"id": "vits", "name": "VITS", "venue": "ICML 2021", "role": "本流（原点）", "title": "Conditional Variational Autoencoder with Adversarial Learning for End-to-End Text-to-Speech", "jaTitle": "End-to-End Text-to-Speechのための敵対的学習を伴う条件付き変分オートエンコーダ (VITS)", "arxiv": "https://arxiv.org/abs/2106.06103", "html": null, "models": ["vits", "vits2", "mbistft", "piper", "piperplus"], "license": "arXiv", "licenseUrl": "https://arxiv.org/licenses/nonexclusive-distrib/1.0/", "idx": 0, "cat": "core", "year": 2021, "arxivId": "2106.06103", "authors": "", "abstract": ""}, {"id": "vits2", "name": "VITS2", "venue": "INTERSPEECH 2023", "role": "本流（第2世代）", "title": "VITS2: Improving Quality and Efficiency of Single-Stage Text-to-Speech with Adversarial Learning and Architecture Design", "jaTitle": "VITS2: 敵対的学習とアーキテクチャ設計による単一段階Text-to-Speechの品質と効率の改善", "arxiv": "https://arxiv.org/abs/2307.16430", "html": null, "models": ["vits2", "bert", "sbv2", "melo"], "license": "arXiv", "licenseUrl": "https://arxiv.org/licenses/nonexclusive-distrib/1.0/", "idx": 1, "cat": "core", "year": 2023, "arxivId": "2307.16430", "authors": "", "abstract": ""}, {"id": "glow_tts", "name": "Glow-TTS", "venue": "NeurIPS 2020", "role": "前駆（Flow + MAS 発祥）", "title": "Glow-TTS: A Generative Flow for Text-to-Speech via Monotonic Alignment Search", "jaTitle": "Glow-TTS: Monotonic Alignment Search を用いたテキスト音声合成のための生成フロー", "arxiv": "https://arxiv.org/abs/2005.11129", "html": null, "models": ["vits"], "license": "arXiv", "licenseUrl": "https://arxiv.org/licenses/nonexclusive-distrib/1.0/", "idx": 2, "cat": "prev", "year": 2020, "arxivId": "2005.11129", "authors": "", "abstract": ""}, {"id": "hifigan", "name": "HiFi-GAN", "venue": "NeurIPS 2020", "role": "前駆（GAN ボコーダ / Decoder）", "title": "HiFi-GAN: Generative Adversarial Networks for Efficient and High Fidelity Speech Synthesis", "jaTitle": "HiFi-GAN: 効率的かつ高忠実度な音声合成のための敵対的生成ネットワーク", "arxiv": "https://arxiv.org/abs/2010.05646", "html": null, "models": ["vits", "vits2", "masstts", "bert", "sbv2", "melo", "piper"], "license": "arXiv", "licenseUrl": "https://arxiv.org/licenses/nonexclusive-distrib/1.0/", "idx": 3, "cat": "prev", "year": 2020, "arxivId": "2010.05646", "authors": "", "abstract": ""}, {"id": "fish_speech", "name": "Fish-Speech", "venue": "arXiv 2024", "role": "後継（Bert-VITS2 からの推奨移行先）", "title": "Fish-Speech: Leveraging Large Language Models for Advanced Multilingual Text-to-Speech Synthesis", "jaTitle": "Fish-Speech: 高度な多言語Text-to-Speech合成のための大規模言語モデルの活用", "arxiv": "https://arxiv.org/abs/2411.01156", "html": "papers/fish_speech_2411.01156/fish_speech_2411.01156.ja.html", "models": ["bert"], "license": "CC BY 4.0", "licenseUrl": "https://creativecommons.org/licenses/by/4.0/", "idx": 4, "cat": "other", "year": 2024, "arxivId": "2411.01156", "authors": "Shijia Liao 1 Yuxuan Wang 1 Tianyu Li 1 Yifan Cheng 1 Ruoyi Zhang 1 Rongzhi Zhou 1 Yijin Xing 1", "abstract": "Text-to-Speech (TTS) システムは、複雑な言語的特徴の処理、多音字表現の取り扱い、そして自然な多言語音声の生成において依然として課題を抱えており、これらは将来のAIアプリケーションにとって極めて重要な能力である。本論文ではFish-Speechという新しいフレームワークを提案する。これは、シーケンス生成タスクにおけるGrouped Finite Scalar Vector Quantization (GFSQ) の安定性を高めるために、直列接続されたfast-slowデュアル自己回帰 (Dual Autoregressive, Dual-AR) アーキテクチャを実装している。このアーキテクチャは高忠実度の出力を維持しつつcodebook処理の効率を向上させ、AI対話やvoice cloningに特に有効である。 Fish-SpeechはLarge Language Models (LLM) を言語的特徴抽出に活用することで、従来のgrapheme-to-phoneme (G2P) 変換を不要とし、合成パイプラインを簡素化するとともに多言語サポートを強化している。さらに、GFSQを用いてFF-GANを開発し、優れた圧縮率と100%に近いcodebook利用率を達成した。 本アプローチは現行TTSシステムの主要な制約に対処しつつ、より洗練された文脈認識型の音声合成の基盤を提供する。実験結果から、Fish-Speechは複雑な言語シナリオやvoice cloningタスクにおいてベースラインモデルを大きく上回り、AIアプリケーションにおけるTTS技術を前進させる可能性を示している。実装は https://github.com/fishaudio/fish-speech でオープンソースとして公開されている。 キーワード Text to Speech · LLM · Voice Cloning"}, {"id": "mb_istft_vits", "name": "MB-iSTFT-VITS", "venue": "ICASSP 2023", "role": "派生（軽量・高速化）", "title": "Lightweight and High-Fidelity End-to-End Text-to-Speech with Multi-Band Generation and Inverse Short-Time Fourier Transform", "jaTitle": "マルチバンド生成と逆短時間フーリエ変換による軽量かつ高忠実度エンドツーエンドテキスト音声合成", "arxiv": "https://arxiv.org/abs/2210.15975", "html": null, "models": ["mbistft", "piperplus"], "license": "arXiv", "licenseUrl": "https://arxiv.org/licenses/nonexclusive-distrib/1.0/", "idx": 5, "cat": "core", "year": 2023, "arxivId": "2210.15975", "authors": "", "abstract": ""}, {"id": "istftnet", "name": "iSTFTNet", "venue": "ICASSP 2022", "role": "前駆（iSTFT を使う Decoder）", "title": "iSTFTNet: Fast and Lightweight Mel-Spectrogram Vocoder Incorporating Inverse Short-Time Fourier Transform", "jaTitle": "iSTFTNet: 逆短時間フーリエ変換を組み込んだ高速・軽量メルスペクトログラムボコーダ", "arxiv": "https://arxiv.org/abs/2203.02395", "html": null, "models": ["mbistft", "piperplus"], "license": "arXiv", "licenseUrl": "https://arxiv.org/licenses/nonexclusive-distrib/1.0/", "idx": 6, "cat": "prev", "year": 2022, "arxivId": "2203.02395", "authors": "", "abstract": ""}, {"id": "multiband_melgan", "name": "Multi-band MelGAN", "venue": "arXiv 2020", "role": "前駆（帯域分割）", "title": "Multi-band MelGAN: Faster Waveform Generation for High-Quality Text-to-Speech", "jaTitle": "マルチバンド MelGAN: 高品質テキスト音声合成のための高速波形生成", "arxiv": "https://arxiv.org/abs/2005.05106", "html": null, "models": ["mbistft", "piperplus"], "license": "arXiv", "licenseUrl": "https://arxiv.org/licenses/nonexclusive-distrib/1.0/", "idx": 7, "cat": "prev", "year": 2020, "arxivId": "2005.05106", "authors": "", "abstract": ""}, {"id": "fastpitch", "name": "FastPitch", "venue": "ICASSP 2021", "role": "土台（MassTTS の音響モデル）", "title": "FastPitch: Parallel Text-to-speech with Pitch Prediction", "jaTitle": "FastPitch: ピッチ予測による並列テキスト音声合成", "arxiv": "https://arxiv.org/abs/2006.06873", "html": null, "models": ["masstts"], "license": "arXiv", "licenseUrl": "https://arxiv.org/licenses/nonexclusive-distrib/1.0/", "idx": 8, "cat": "prev", "year": 2021, "arxivId": "2006.06873", "authors": "", "abstract": ""}, {"id": "one_tts_align", "name": "One TTS Alignment", "venue": "arXiv 2021", "role": "土台（音素とフレームの対応づけ）", "title": "One TTS Alignment To Rule Them All", "jaTitle": "全TTSモデルを統べる一つのアライメント", "arxiv": "https://arxiv.org/abs/2108.10447", "html": null, "models": ["masstts"], "license": "arXiv", "licenseUrl": "https://arxiv.org/licenses/nonexclusive-distrib/1.0/", "idx": 9, "cat": "prev", "year": 2021, "arxivId": "2108.10447", "authors": "", "abstract": ""}, {"id": "openvoice", "name": "OpenVoice", "venue": "arXiv 2023", "role": "同じ作者の論文（声の複製）", "title": "OpenVoice: Versatile Instant Voice Cloning", "jaTitle": "OpenVoice：汎用的な即時音声クローニング", "arxiv": "https://arxiv.org/abs/2312.01479", "html": "papers/openvoice_2312.01479/openvoice_2312.01479.ja.html", "models": ["melo"], "license": "CC BY-NC-SA 4.0", "licenseUrl": "https://creativecommons.org/licenses/by-nc-sa/4.0/", "idx": 10, "cat": "other", "year": 2023, "arxivId": "2312.01479", "authors": "Zengyi Qin * — MIT & MyShell.ai Wenliang Zhao — 清華大学 Xumin Yu — 清華大学 Xin Sun — MyShell.ai", "abstract": "本論文では OpenVoice を紹介する。これは汎用的な即時音声クローニング手法であり、参照話者の短い音声クリップだけでその声を再現し、複数言語で音声を生成できる。OpenVoice は以下の未解決課題に取り組む上で大きな進歩を示している： 柔軟な音声スタイル制御。 OpenVoice は参照話者のトーンカラー（音色）を再現するだけでなく、感情、アクセント、リズム、ポーズ、イントネーションなど、音声スタイルのきめ細かな制御を可能にする。音声スタイルは参照話者のスタイルから直接コピーされたり制約されたりしない。従来の手法はクローニング後に音声スタイルを柔軟に操作する能力を持っていなかった。 ゼロショット多言語音声クローニング。 OpenVoice は大規模話者学習セットに含まれない言語に対してゼロショットの多言語音声クローニングを実現する。従来の手法ではすべての言語について膨大な多話者多言語（MSML）データセット 2 を必要としていたが、OpenVoice はその言語の大規模話者学習データなしに新しい言語へ音声をクローニングできる。 OpenVoice は計算効率も優れており、同等以下の性能しか提供しない商業利用可能な API の数十分の一のコストで動作する。本分野の研究促進のため、ソースコード 3 と学習済みモデルを公開している。デモウェブサイト 4 でも定性的な結果を提供している。OpenVoice は MyShell.ai の音声エンジンとして世界中の 200 万人以上のユーザーに利用されている。"}, {"id": "ecapa_tdnn", "name": "ECAPA-TDNN", "venue": "INTERSPEECH 2020", "role": "部品（話者エンコーダ、旧版）", "title": "ECAPA-TDNN: Emphasized Channel Attention, Propagation and Aggregation in TDNN Based Speaker Verification", "jaTitle": "ECAPA-TDNN：話者照合におけるTDNNベースの強調チャネルアテンション・伝播・集約", "arxiv": "https://arxiv.org/abs/2005.07143", "html": null, "models": ["piperplus"], "license": "arXiv", "licenseUrl": "https://arxiv.org/licenses/nonexclusive-distrib/1.0/", "idx": 11, "cat": "comp", "year": 2020, "arxivId": "2005.07143", "authors": "", "abstract": ""}, {"id": "fly_tts", "name": "FLY-TTS", "venue": "INTERSPEECH 2024", "role": "比較（VITS と MB-iSTFT-VITS を測定）", "title": "FLY-TTS: Fast, Lightweight and High-Quality End-to-End Text-to-Speech Synthesis", "jaTitle": "FLY-TTS: 高速・軽量・高品質なエンドツーエンド音声合成", "arxiv": "https://arxiv.org/abs/2407.00753", "html": null, "models": ["vits", "mbistft"], "license": "arXiv", "licenseUrl": "https://arxiv.org/licenses/nonexclusive-distrib/1.0/", "idx": 12, "cat": "apply", "year": 2024, "arxivId": "2407.00753", "authors": "", "abstract": ""}, {"id": "limmits24", "name": "LIMMITS'24 VITS2", "venue": "arXiv 2024", "role": "応用（VITS2 + BERT）", "title": "A multi-speaker multi-lingual voice cloning system based on VITS2 for LIMMITS 2024 challenge", "jaTitle": "LIMMITS 2024チャレンジのためのVITS2に基づくマルチスピーカー多言語音声クローニングシステム", "arxiv": "https://arxiv.org/abs/2406.17801", "html": "papers/limmits2024_vits2_2406.17801/limmits2024_vits2_2406.17801.ja.html", "models": ["vits2"], "license": "CC BY 4.0", "licenseUrl": "https://creativecommons.org/licenses/by/4.0/", "idx": 13, "cat": "apply", "year": 2024, "arxivId": "2406.17801", "authors": "Xiaopeng Wang 1 , Yi Lu 1 , Xin Qi 1 , Zhiyong Wang 1 , Yuankun Xie 2 , Shuchen Shi 3 , Ruibo Fu 4,∗", "abstract": "本論文ではLIMMITS'24チャレンジ、特にTrack 2を主な対象として開発した音声合成システムを紹介する。本チャレンジの目的は、男女両話者を含む7つのインド語族言語を対象とした、音声クローニング機能を備えたマルチスピーカー多言語インドText-to-Speech(TTS)システムを構築することである。システムはチャレンジデータを用いて訓練し、ターゲット話者への少数ショット音声クローニングのためにファインチューニングを行った。評価では、7言語すべてにわたる単一言語合成およびクロスリンガル合成が行われ、自然性と話者類似度を主観テストで評価した。本システムはVITS2アーキテクチャを採用し、多言語IDおよびBERTモデルを付加することで文脈的な言語理解を強化している。追加データの使用が許可されていないTrack 1では、Speaker Similarity(話者類似度)スコア4.02を達成した。追加データの使用が許可されているTrack 2では、Speaker Similarityスコア4.17を達成した。 キーワード — マルチスピーカー、多言語、Text to Speech、VITS2、LIMMITS'24チャレンジ"}, {"id": "jchar_tts", "name": "VITS vs Style-Bert-VITS2", "venue": "IEEE UEMCON 2025", "role": "比較（日本語のキャラクター音声）", "title": "Comparative Evaluation of Expressive Japanese Character Text-to-Speech with VITS and Style-BERT-VITS2", "jaTitle": "VITS と Style-BERT-VITS2 による表現豊かな日本語キャラクター音声合成の比較評価", "arxiv": "https://arxiv.org/abs/2505.17320", "html": "papers/JCharTTS_2505.17320/JCharTTS_2505.17320.ja.html", "models": ["vits", "sbv2"], "license": "CC BY-NC-SA 4.0", "licenseUrl": "https://creativecommons.org/licenses/by-nc-sa/4.0/", "idx": 14, "cat": "apply", "year": 2025, "arxivId": "2505.17320", "authors": "Zackary Rackauckas — Columbia University, RoleGaku 、米国 ニューヨーク — zcr2105@columbia.edu Julia Hirschberg — Columbia University 、米国 ニューヨーク — julia@cs.columbia.edu", "abstract": "概要(Abstract) —表現豊かな日本語キャラクター音声の合成は、ピッチアクセントへの感受性とスタイルの可変性ゆえに固有の課題をもたらす。本論文では2 つのオープンソースの text-to-speech モデル——VITS と Style-BERT-VITS2 JP Extra(SBV2JE)——を、ドメイン内(in-domain)のキャラクター主導型日本語音声について実証的に評価する。 3 つのキャラクター固有のデータセットを用い、自然性(mean opinion score および comparative mean opinion score)、明瞭性(word error rate)、話者一貫性(speaker consistency)の観点からモデルを評価する。SBV2JE は自然性において人間のグラウンドトゥルースに匹敵し(MOS 4.37 対 4.38)、より低い WER を達成し、CMOS においてわずかな選好を示す。ピッチアクセント制御と WavLM ベースの識別器によって強化された SBV2JE は、計算負荷が高いにもかかわらず、言語学習やキャラクター対話生成といった応用に有効であることが示される。 索引語(Index Terms) —Expressive Text-to-Speech、Japanese Pitch-Accent Synthesis、Applied Machine Learning in Education"}, {"id": "wenetspeech4tts", "name": "WenetSpeech4TTS", "venue": "INTERSPEECH 2024", "role": "応用（ピンイン変換に使用）", "title": "WenetSpeech4TTS: A 12,800-hour Mandarin TTS Corpus for Large Speech Generation Model Benchmark", "jaTitle": "WenetSpeech4TTS: 大規模音声生成モデルベンチマーク用12,800時間の中国語TTSコーパス", "arxiv": "https://arxiv.org/abs/2406.05763", "html": null, "models": ["bert"], "license": "arXiv", "licenseUrl": "https://arxiv.org/licenses/nonexclusive-distrib/1.0/", "idx": 15, "cat": "apply", "year": 2024, "arxivId": "2406.05763", "authors": "", "abstract": ""}, {"id": "audiobook", "name": "TACA-TTS（オーディオブック）", "venue": "INTERSPEECH 2024", "role": "応用（TTS 本体に使用）", "title": "Text-aware and Context-aware Expressive Audiobook Speech Synthesis", "jaTitle": "テキストと文脈を考慮した表現豊かなオーディオブック音声合成", "arxiv": "https://arxiv.org/abs/2406.05672", "html": null, "models": ["bert"], "license": "arXiv", "licenseUrl": "https://arxiv.org/licenses/nonexclusive-distrib/1.0/", "idx": 16, "cat": "apply", "year": 2024, "arxivId": "2406.05672", "authors": "", "abstract": ""}, {"id": "melo_clone", "name": "翻訳と声の複製システム", "venue": "Forum Acusticum 2025", "role": "応用（30 分の音声で追加学習）", "title": "Open-Source System for Multilingual Translation and Cloned Speech Synthesis", "jaTitle": "多言語翻訳と声の複製のためのオープンソースシステム", "arxiv": "https://arxiv.org/abs/2507.02530", "html": "papers/melo_clone_2507.02530/melo_clone_2507.02530.ja.html", "models": ["melo"], "license": "CC BY-NC-SA 4.0", "licenseUrl": "https://creativecommons.org/licenses/by-nc-sa/4.0/", "idx": 17, "cat": "apply", "year": 2025, "arxivId": "2507.02530", "authors": "Mateo Cámara, Juan Gutiérrez, María Pilar Daza, José Luis Blanco", "abstract": "本稿では多言語翻訳と音声の再生成のために設計したオープンソースシステムを提示し、多様な言語環境におけるコミュニケーションとアクセシビリティの課題に取り組む。本システムは音声認識のための Whisper に、発話区間を特定する音声区間検出（Voice Activity Detection: VAD）を組み合わせ、その後段に大規模言語モデル（Large Language Model: LLM）のパイプラインを置く。多言語用途では、第 1 の LLM が発話をまとまりのある完全な文に分割し、第 2 の LLM がそれを翻訳する。音声の再生成には、声の複製（voice cloning）機能を備えた音声合成（text-to-speech: TTS）モジュールを用いて元の話者の声を再現し、自然さと話者の同一性を保つ。 本システムのオープンソースの構成要素は、ローカルでも API 経由でも動作し、さまざまな用途で費用対効果の高い導入を可能にする。用途としては、Zoom セッションでのリアルタイム多言語翻訳、公共放送向けの音声の再生成、個人の端末を通じた Bluetooth 対応の多言語再生などがある。話者の声を保つことにより、本システムは音声を翻訳する場合でも再生成する場合でも、継ぎ目のない没入感のある体験を保証する。 このオープンソースプロジェクトは、イノベーションとアクセシビリティを促進するためにコミュニティと共有されている。遅延と単語の正確さを含むシステム性能の詳細な分析を示し、実世界の多言語の場面において、包摂的で適応性の高いコミュニケーション手段を実現できる可能性を実証する。"}, {"id": "deepfake26", "name": "合成音声の検出", "venue": "arXiv 2026", "role": "応用（検出対象として使用）", "title": "Audio Deepfake Detection in the Age of Advanced Text-to-Speech models", "jaTitle": "高度な音声合成モデルの時代における音声ディープフェイク検出", "arxiv": "https://arxiv.org/abs/2601.20510", "html": "papers/tts_deepfake_2601.20510/tts_deepfake_2601.20510.ja.html", "models": ["melo"], "license": "CC BY 4.0", "licenseUrl": "https://creativecommons.org/licenses/by/4.0/", "idx": 18, "cat": "apply", "year": 2026, "arxivId": "2601.20510", "authors": "Robin Singh, Aditya Yogesh Nair, Fabio Palumbo, Florian Barbaro, Anna Dyka, Lohith Rachakonda", "abstract": "近年の音声合成（Text-to-Speech: TTS）システムの進歩により、合成音声のリアルさは大幅に増し、音声ディープフェイク検出に新たな課題が生じている。本研究ではストリーミング型、LLM ベース、非自己回帰型のアーキテクチャをそれぞれ代表する 3 つの最先端 TTS モデル、Dia2、Maya1、MeloTTS の比較評価を行う。DailyDialog データセットを用いて 12,000 個の合成音声サンプルからなるコーパスを生成し、意味レベル、構造レベル、信号レベルのアプローチを含む 4 つの検出フレームワークで評価した。 その結果、検出器の性能は生成の仕組みによって大きくばらつくことが明らかになった。ある TTS アーキテクチャに有効なモデルが、別のもの、とりわけ LLM ベースの合成に対しては機能しないことがある。これに対し、相補的な分析レベルを組み合わせたマルチビュー検出アプローチは、評価したすべてのモデルに対して頑健な性能を示す。これらの知見は、単一のパラダイムに基づく検出器の限界を浮き彫りにし、進化し続ける音声ディープフェイクの脅威に対処するには統合的な検出戦略が必要であることを強調するものである。"}, {"id": "piper_fa", "name": "ペルシャ語の読み改善", "venue": "arXiv 2025", "role": "応用（音素化を差し替え）", "title": "Beyond Unified Models: A Service-Oriented Approach to Low Latency, Context Aware Phonemization for Real Time TTS", "jaTitle": "統合モデルを超えて: リアルタイム音声合成のための、低遅延で文脈を考慮した音素化へのサービス指向アプローチ", "arxiv": "https://arxiv.org/abs/2512.08006", "html": null, "models": ["piper"], "license": "arXiv", "licenseUrl": "https://arxiv.org/licenses/nonexclusive-distrib/1.0/", "idx": 19, "cat": "apply", "year": 2025, "arxivId": "2512.08006", "authors": "", "abstract": ""}, {"id": "blind_spots", "name": "Hearing's Blind Spots", "venue": "arXiv 2026", "role": "応用（計算の削り方）", "title": "Hearing's Blind Spots: Toward Perceptual Compute Allocation in Neural Text-to-Speech", "jaTitle": "聴覚の盲点: ニューラル音声合成における、知覚に基づく計算配分に向けて", "arxiv": "https://arxiv.org/abs/2610.14056", "html": null, "models": ["piper"], "license": "arXiv", "licenseUrl": "https://arxiv.org/licenses/nonexclusive-distrib/1.0/", "idx": 20, "cat": "apply", "year": 2026, "arxivId": "2610.14056", "authors": "", "abstract": ""}, {"id": "roberta_wwm", "name": "中国語 RoBERTa-wwm", "venue": "IEEE/ACM TASLP 2021", "role": "部品（中国語 BERT）", "title": "Pre-Training with Whole Word Masking for Chinese BERT", "jaTitle": "中国語 BERT のための単語全体マスクによる事前学習", "arxiv": "https://arxiv.org/abs/1906.08101", "html": null, "models": ["masstts", "bert", "melo"], "license": "arXiv", "licenseUrl": "https://arxiv.org/licenses/nonexclusive-distrib/1.0/", "idx": 21, "cat": "comp", "year": 2021, "arxivId": "1906.08101", "authors": "", "abstract": ""}, {"id": "wavlm", "name": "WavLM", "venue": "arXiv 2021", "role": "部品（識別器が使う音声モデル）", "title": "WavLM: Large-Scale Self-Supervised Pre-Training for Full Stack Speech Processing", "jaTitle": "WavLM: 音声処理全般のための大規模自己教師あり事前学習", "arxiv": "https://arxiv.org/abs/2110.13900", "html": null, "models": ["bert", "sbv2", "piperplus"], "license": "arXiv", "licenseUrl": "https://arxiv.org/licenses/nonexclusive-distrib/1.0/", "idx": 22, "cat": "comp", "year": 2021, "arxivId": "2110.13900", "authors": "", "abstract": ""}, {"id": "campp", "name": "CAM++", "venue": "arXiv 2023", "role": "部品（話者エンコーダ）", "title": "CAM++: A Fast and Efficient Network for Speaker Verification Using Context-Aware Masking", "jaTitle": "CAM++: 文脈を考慮したマスクを用いる高速で効率的な話者照合ネットワーク", "arxiv": "https://arxiv.org/abs/2303.00332", "html": null, "models": ["piperplus"], "license": "arXiv", "licenseUrl": "https://arxiv.org/licenses/nonexclusive-distrib/1.0/", "idx": 23, "cat": "comp", "year": 2023, "arxivId": "2303.00332", "authors": "", "abstract": ""}], "models": [{"id": "vits", "name": "VITS", "fam": "attention"}, {"id": "vits2", "name": "VITS2", "fam": "attention"}, {"id": "masstts", "name": "MassTTS", "fam": "structure"}, {"id": "bert", "name": "Bert-VITS2", "fam": "ff"}, {"id": "sbv2", "name": "Style-Bert-VITS2", "fam": "ff"}, {"id": "melo", "name": "MeloTTS", "fam": "ff"}, {"id": "mbistft", "name": "MB-iSTFT-VITS", "fam": "conv"}, {"id": "piper", "name": "Piper", "fam": "conv"}, {"id": "piperplus", "name": "PiperPlus", "fam": "conv"}]};
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+
+const CATS = [
+  { id: "all",   label: "すべて",       fam: "structure" },
+  { id: "core",  label: "本流・派生",   fam: "attention" },
+  { id: "prev",  label: "前駆・土台",   fam: "ff" },
+  { id: "comp",  label: "部品",         fam: "conv" },
+  { id: "apply", label: "比較・応用",   fam: "router" },
+  { id: "other", label: "後継・同作者", fam: "output" },
+];
+const CAT_BY_ID = Object.fromEntries(CATS.map(c => [c.id, c]));
+const MODEL_BY_ID = Object.fromEntries(DATA.models.map(m => [m.id, m]));
+const PAPERS = DATA.papers;
+
+const S = { q: "", cat: "all", model: "all", sort: "order", view: "card" };
+
+function matchPaper(p) {
+  if (S.cat !== "all" && p.cat !== S.cat) return false;
+  if (S.model !== "all" && !(p.models || []).includes(S.model)) return false;
+  if (S.q) {
+    const terms = S.q.toLowerCase().trim().split(/\s+/).filter(Boolean);
+    const hay = [
+      p.name, p.jaTitle, p.title, p.venue, p.role, p.authors, p.abstract, p.arxivId,
+      ...(p.models || []).map(id => MODEL_BY_ID[id]?.name || id)
+    ].join(" ").toLowerCase();
+    if (!terms.every(t => hay.includes(t))) return false;
+  }
+  return true;
+}
+
+function sortPapers(list) {
+  const a = [...list];
+  if (S.sort === "year_desc") a.sort((x, y) => (y.year - x.year) || (y.arxivId || "").localeCompare(x.arxivId || "") || (x.idx - y.idx));
+  else if (S.sort === "year_asc") a.sort((x, y) => (x.year - y.year) || (x.arxivId || "").localeCompare(y.arxivId || "") || (x.idx - y.idx));
+  else if (S.sort === "name") a.sort((x, y) => x.name.localeCompare(y.name, "ja"));
+  else a.sort((x, y) => x.idx - y.idx);
+  return a;
+}
+
+function modelChip(id) {
+  const m = MODEL_BY_ID[id];
+  if (!m) return "";
+  return `<a class="mchip fam-${m.fam}" href="index.html#${encodeURIComponent(id)}" title="系譜図で ${esc(m.name)} を開く">${esc(m.name)}</a>`;
+}
+
+function renderCats() {
+  const counts = { all: PAPERS.length };
+  PAPERS.forEach(p => { counts[p.cat] = (counts[p.cat] || 0) + 1; });
+  $("cat-pills").innerHTML = CATS.map(c =>
+    `<button type="button" class="cat-pill fam-${c.fam}${S.cat === c.id ? " active" : ""}" data-cat="${c.id}" role="tab">` +
+    (c.id !== "all" ? `<span class="cat-dot"></span>` : "") +
+    `${esc(c.label)} <span class="cnt">${counts[c.id] || 0}</span></button>`
+  ).join("");
+}
+
+function renderCards(list) {
+  return `<div class="grid">${list.map(p => {
+    const cat = CAT_BY_ID[p.cat] || CAT_BY_ID.other;
+    const chips = (p.models || []).map(modelChip).filter(Boolean).join("");
+    const absHtml = p.abstract
+      ? `<div class="abs-wrap"><p class="abs">${esc(p.abstract)}</p><button type="button" class="abs-toggle" data-toggle-abs>要約をすべて読む</button></div>`
+      : "";
+    const titleHref = p.html ? esc(p.html) : esc(p.arxiv);
+    const titleTarget = p.html ? "" : ' target="_blank" rel="noopener"';
+    const licBadge = p.license && p.license !== "arXiv"
+      ? `<a class="venue" href="${esc(p.licenseUrl)}" target="_blank" rel="noopener" style="text-decoration:none;color:var(--conv);border-color:color-mix(in srgb,var(--conv) 40%,transparent);background:var(--conv-soft)">${esc(p.license)}</a>`
+      : "";
+    const actionsHtml = p.html
+      ? `<a class="paper-btn" href="${esc(p.html)}">日本語訳を読む (HTML) →</a><a class="sub-link" href="${esc(p.arxiv)}" target="_blank" rel="noopener">arXiv ↗</a>`
+      : `<a class="paper-btn" href="${esc(p.arxiv)}" target="_blank" rel="noopener">arXiv で原文を見る ↗</a>`;
+    return `<article class="card">
+      <div class="card-top">
+        <span class="role-badge fam-${cat.fam}">${esc(p.role)}</span>
+        <span class="venue">${esc(p.venue)}</span>
+        ${licBadge}
+        ${p.arxivId ? `<a class="arxiv-id" href="${esc(p.arxiv)}" target="_blank" rel="noopener">arXiv:${esc(p.arxivId)}</a>` : ""}
+      </div>
+      <h2 class="card-title"><a href="${titleHref}"${titleTarget}><span class="card-short">${esc(p.name)}</span>${esc(p.jaTitle || p.title)}</a></h2>
+      <p class="en-title">${esc(p.title)}</p>
+      ${p.authors ? `<p class="authors" title="${esc(p.authors)}">${esc(p.authors)}</p>` : ""}
+      ${absHtml}
+      <div class="card-foot">
+        ${chips ? `<div class="chips"><span class="chips-lbl">関連モデル:</span>${chips}</div>` : ""}
+        <div class="actions">${actionsHtml}</div>
+      </div>
+    </article>`;
+  }).join("")}</div>`;
+}
+
+function renderTable(list) {
+  return `<div class="table-wrap"><table class="tbl">
+    <thead><tr><th>論文 / 学会</th><th>系譜上の位置</th><th>タイトル・リンク</th><th>関連モデル</th></tr></thead>
+    <tbody>${list.map(p => {
+      const cat = CAT_BY_ID[p.cat] || CAT_BY_ID.other;
+      const chips = (p.models || []).map(modelChip).filter(Boolean).join("");
+      const titleHref = p.html ? esc(p.html) : esc(p.arxiv);
+      const titleTarget = p.html ? "" : ' target="_blank" rel="noopener"';
+      const linksHtml = p.html
+        ? `<a class="paper-btn" href="${esc(p.html)}">日本語訳 →</a><a class="sub-link" href="${esc(p.arxiv)}" target="_blank" rel="noopener">arXiv:${esc(p.arxivId || "")}</a><span class="venue">${esc(p.license)}</span>`
+        : `<a class="paper-btn" href="${esc(p.arxiv)}" target="_blank" rel="noopener">arXiv:${esc(p.arxivId || "")} ↗</a>`;
+      return `<tr>
+        <td><div class="t-name">${esc(p.name)}</div><span class="venue" style="display:inline-block;margin-top:3px">${esc(p.venue)}</span></td>
+        <td><span class="role-badge fam-${cat.fam}">${esc(p.role)}</span></td>
+        <td>
+          <a class="t-title" href="${titleHref}"${titleTarget}>${esc(p.jaTitle || p.title)}</a>
+          <div class="t-en">${esc(p.title)}</div>
+          <div class="t-links">${linksHtml}</div>
+        </td>
+        <td><div class="chips">${chips}</div></td>
+      </tr>`;
+    }).join("")}</tbody>
+  </table></div>`;
+}
+
+function syncUrl() {
+  const u = new URLSearchParams();
+  if (S.q) u.set("q", S.q);
+  if (S.cat !== "all") u.set("cat", S.cat);
+  if (S.model !== "all") u.set("model", S.model);
+  if (S.sort !== "order") u.set("sort", S.sort);
+  if (S.view !== "card") u.set("view", S.view);
+  const qs = u.toString();
+  history.replaceState(null, "", qs ? "?" + qs : location.pathname);
+}
+
+function render() {
+  const filtered = sortPapers(PAPERS.filter(matchPaper));
+  $("count-pill").textContent = filtered.length === PAPERS.length ? `全 ${PAPERS.length} 本` : `${filtered.length} / ${PAPERS.length} 本`;
+  $("q-clear").hidden = !S.q;
+  $("reset-btn").hidden = !(S.q || S.cat !== "all" || S.model !== "all" || S.sort !== "order");
+  $("view-card").classList.toggle("active", S.view === "card");
+  $("view-table").classList.toggle("active", S.view === "table");
+  renderCats();
+  if (!filtered.length) {
+    $("list-root").innerHTML = `<div class="empty"><b>該当する論文がありません</b>検索語や絞り込み条件を変えてみてください。</div>`;
+  } else {
+    $("list-root").innerHTML = S.view === "table" ? renderTable(filtered) : renderCards(filtered);
+  }
+  syncUrl();
+}
+
+/* ---------- 初期化 ---------- */
+$("model-sel").innerHTML = `<option value="all">すべての関連モデル</option>` +
+  DATA.models.map(m => `<option value="${esc(m.id)}">${esc(m.name)}</option>`).join("");
+
+{
+  const u = new URLSearchParams(location.search);
+  if (u.get("q")) { S.q = u.get("q"); $("q").value = S.q; }
+  if (CAT_BY_ID[u.get("cat")]) S.cat = u.get("cat");
+  if (MODEL_BY_ID[u.get("model")]) { S.model = u.get("model"); $("model-sel").value = S.model; }
+  if (["order", "year_desc", "year_asc", "name"].includes(u.get("sort"))) { S.sort = u.get("sort"); $("sort-sel").value = S.sort; }
+  if (["card", "table"].includes(u.get("view"))) S.view = u.get("view");
+}
+
+$("q").addEventListener("input", e => { S.q = e.target.value; render(); });
+$("q-clear").addEventListener("click", () => { S.q = ""; $("q").value = ""; $("q").focus(); render(); });
+$("model-sel").addEventListener("change", e => { S.model = e.target.value; render(); });
+$("sort-sel").addEventListener("change", e => { S.sort = e.target.value; render(); });
+$("cat-pills").addEventListener("click", e => {
+  const b = e.target.closest("[data-cat]");
+  if (b) { S.cat = b.dataset.cat; render(); }
+});
+$("reset-btn").addEventListener("click", () => {
+  S.q = ""; S.cat = "all"; S.model = "all"; S.sort = "order";
+  $("q").value = ""; $("model-sel").value = "all"; $("sort-sel").value = "order";
+  render();
+});
+$("view-card").addEventListener("click", () => { S.view = "card"; render(); });
+$("view-table").addEventListener("click", () => { S.view = "table"; render(); });
+$("list-root").addEventListener("click", e => {
+  const b = e.target.closest("[data-toggle-abs]");
+  if (!b) return;
+  const p = b.previousElementSibling;
+  const open = p.classList.toggle("open");
+  b.textContent = open ? "要約を折りたたむ" : "要約をすべて読む";
+});
+document.addEventListener("keydown", e => {
+  if (e.key === "/" && !e.target.closest("input, select, textarea")) {
+    e.preventDefault();
+    $("q").focus();
+  }
+});
+
+render();
+</script>
+</body></html>

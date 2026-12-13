@@ -1,0 +1,556 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VITS と VITS2 の違い — アーキテクチャ図へのリンク集</title>
+<style>
+*, *::before, *::after { box-sizing: border-box; }
+:root {
+  --bg: #fff;
+  --surface: #fff;
+  --fg: #0b0b0b;
+  --muted: #666;
+  --line: #e5e5e5;
+  --op: #f6f6f6;
+  --pane-head: #fafafa;
+  --accent-soft: #fff3c4;
+  --accent-ink: #8a5a00;
+  --new: #dc3c3d;
+  --new-soft: #fdecec;
+  --vits: #2f7fb5;
+  --vits-soft: #e6f3fb;
+  --vits2: #7c4dba;
+  --vits2-soft: #f1eafb;
+  --train: #d0661f;
+  --train-soft: #fbe8da;
+  --infer: #23877b;
+  --infer-soft: #dff3ef;
+  --sans: system-ui, -apple-system, "Segoe UI", Inter, "Hiragino Sans", "Noto Sans JP", sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0b0b0b;
+    --surface: #121212;
+    --fg: #f5f5f5;
+    --muted: #a3a3a3;
+    --line: #262626;
+    --op: #1a1a1a;
+    --pane-head: #111;
+    --accent-soft: #33280a;
+    --accent-ink: #ffd666;
+    --new: #f06565;
+    --new-soft: #331617;
+    --vits: #6fb6e6;
+    --vits-soft: #10283a;
+    --vits2: #b896e8;
+    --vits2-soft: #261b3a;
+    --train: #f08a4a;
+    --train-soft: #382012;
+    --infer: #5cc6b6;
+    --infer-soft: #0f2e2a;
+  }
+}
+html, body {
+  margin: 0;
+  padding: 0;
+  background: var(--bg);
+  color: var(--fg);
+  font: 14.5px/1.65 var(--sans);
+}
+.wrap {
+  max-width: 1020px;
+  margin: 0 auto;
+  padding: 28px 20px 64px;
+}
+header {
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 18px;
+  margin-bottom: 22px;
+}
+h1 {
+  margin: 0 0 8px;
+  font-size: 24px;
+  line-height: 1.3;
+  letter-spacing: -.01em;
+}
+.lead {
+  margin: 0 0 14px;
+  color: var(--muted);
+  font-size: 14px;
+}
+.quick-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--fg);
+  text-decoration: none;
+  font-size: 12.5px;
+  font-weight: 600;
+  transition: background .15s, border-color .15s;
+}
+.btn:hover {
+  background: var(--op);
+  border-color: var(--muted);
+}
+.btn.vits {
+  border-color: color-mix(in srgb, var(--vits) 50%, var(--line));
+  background: var(--vits-soft);
+  color: var(--vits);
+}
+.btn.vits2 {
+  border-color: color-mix(in srgb, var(--vits2) 50%, var(--line));
+  background: var(--vits2-soft);
+  color: var(--vits2);
+}
+.btn.vits:hover, .btn.vits2:hover {
+  filter: brightness(0.96);
+}
+.callout {
+  background: var(--accent-soft);
+  border: 1px solid color-mix(in srgb, var(--accent-ink) 30%, var(--line));
+  border-radius: 10px;
+  padding: 14px 16px;
+  margin-bottom: 26px;
+}
+.callout h2 {
+  margin: 0 0 6px;
+  font-size: 15px;
+  color: var(--accent-ink);
+}
+.callout ul {
+  margin: 0;
+  padding-left: 1.3em;
+}
+.callout li {
+  margin: 4px 0;
+}
+.dot {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--new);
+  vertical-align: middle;
+  margin: 0 2px;
+}
+h2.sec-title {
+  margin: 28px 0 12px;
+  font-size: 18px;
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 6px;
+}
+.table-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  margin-bottom: 28px;
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13.5px;
+  background: var(--surface);
+}
+th, td {
+  text-align: left;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--line);
+  vertical-align: top;
+}
+tr:last-child td {
+  border-bottom: 0;
+}
+th {
+  background: var(--pane-head);
+  font-weight: 700;
+  font-size: 12.5px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.badge {
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 1px 7px;
+  border-radius: 999px;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+.badge.infer { background: var(--infer-soft); color: var(--infer); }
+.badge.train { background: var(--train-soft); color: var(--train); }
+.badge.both { background: var(--vits2-soft); color: var(--vits2); }
+.badge.note { background: var(--op); color: var(--muted); border: 1px solid var(--line); }
+
+.cards {
+  display: grid;
+  gap: 16px;
+}
+.card {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  padding: 16px 18px;
+}
+.card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.card-num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--fg);
+  color: var(--bg);
+  font: 700 12px var(--mono);
+  flex: none;
+}
+.card-head h3 {
+  margin: 0;
+  font-size: 16px;
+}
+.compare {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin: 10px 0 12px;
+}
+@media (max-width: 720px) {
+  .compare { grid-template-columns: 1fr; }
+}
+.col {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 10px 12px;
+  background: var(--pane-head);
+}
+.col.vits { border-left: 3px solid var(--vits); }
+.col.vits2 { border-left: 3px solid var(--vits2); }
+.col-label {
+  font: 700 11.5px var(--mono);
+  margin-bottom: 4px;
+}
+.col.vits .col-label { color: var(--vits); }
+.col.vits2 .col-label { color: var(--vits2); }
+.col p {
+  margin: 0;
+  font-size: 13.5px;
+}
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+}
+.j {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 7px;
+  text-decoration: none;
+  font-size: 12px;
+  font-weight: 600;
+  border: 1px solid var(--line);
+  transition: background .15s, border-color .15s;
+}
+.j.vits {
+  color: var(--vits);
+  background: var(--vits-soft);
+  border-color: color-mix(in srgb, var(--vits) 40%, var(--line));
+}
+.j.vits2 {
+  color: var(--vits2);
+  background: var(--vits2-soft);
+  border-color: color-mix(in srgb, var(--vits2) 40%, var(--line));
+}
+.j:hover {
+  filter: brightness(0.95);
+  text-decoration: underline;
+}
+.j .tag {
+  font: 700 10px var(--mono);
+  padding: 0 5px;
+  border-radius: 4px;
+  background: color-mix(in srgb, currentColor 14%, transparent);
+}
+code {
+  font: 12.5px var(--mono);
+  background: var(--op);
+  padding: 1px 5px;
+  border-radius: 4px;
+}
+footer {
+  margin-top: 36px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 12.5px;
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>VITS と VITS2 の違い</h1>
+    <p class="lead">
+      各リンクをクリックすると、<code>vits_architecture.html</code> / <code>vits2_architecture.html</code> の
+      <strong>該当モード（推論 / 学習）かつ該当ブロックを展開した状態</strong>で開きます。
+    </p>
+    <div class="quick-links">
+      <a class="btn vits" href="arch/vits_architecture.html#infer/enc_p" target="_blank">VITS 全体（推論）</a>
+      <a class="btn vits" href="arch/vits_architecture.html#train/enc_q" target="_blank">VITS 全体（学習）</a>
+      <a class="btn vits2" href="arch/vits2_architecture.html#infer/enc_p" target="_blank">VITS2 全体（推論）</a>
+      <a class="btn vits2" href="arch/vits2_architecture.html#train/enc_q" target="_blank">VITS2 全体（学習）</a>
+      <a class="btn" href="index.html" target="_blank">TTS 系譜図</a>
+    </div>
+  </header>
+
+  <section class="callout">
+    <h2>なぜ 2 つの HTML が最初まったく同じに見えるのか？</h2>
+    <ul>
+      <li>初期表示はどちらも <strong>推論モード（infer）</strong> で、<strong>すべての箱が閉じた状態</strong>だからです。</li>
+      <li>VITS2 は VITS の全体パイプライン（TextEncoder → 継続長 → 対応行列 → 引き伸ばし → サンプリング → Flow⁻¹ → Generator）をそのまま引き継いでいるため、トップレベルの 7 箱は同じ並びになります。</li>
+      <li><code>vits2_architecture.html</code> では、箱の左上の <span class="dot" aria-label="赤い点"></span>（赤い点）が「VITS から変わった箇所」の目印です。箱をクリックすると右パネルに <strong>「VITS との違い」</strong> が表示されます。</li>
+    </ul>
+  </section>
+
+  <h2 class="sec-title">違いの一覧（サマリー）</h2>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>項目</th>
+          <th>対象</th>
+          <th>VITS</th>
+          <th>VITS2（本モデル: <code>vits2_ljs_nosdp</code>）</th>
+          <th>直接開く</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>1. Flow の中身</strong></td>
+          <td><span class="badge both">推論・学習</span></td>
+          <td>WaveNet（畳み込み）のみ</td>
+          <td>WaveNet の前に 2 層の <code>pre_transformer</code> を追加</td>
+          <td>
+            <a class="j vits" href="arch/vits_architecture.html#infer/flow/blk/cpl" target="_blank">VITS</a>
+            <a class="j vits2" href="arch/vits2_architecture.html#infer/flow/blk/cpl/pt" target="_blank">VITS2</a>
+          </td>
+        </tr>
+        <tr>
+          <td><strong>2. 継続長の予測と識別器</strong></td>
+          <td><span class="badge both">推論・学習</span></td>
+          <td>Stochastic Duration Predictor（Flow + Spline、乱数あり）</td>
+          <td>決定論的 <code>DurationPredictor</code> + <strong>継続長識別器</strong>（GAN）で学習</td>
+          <td>
+            <a class="j vits" href="arch/vits_architecture.html#infer/dur/dp" target="_blank">VITS</a>
+            <a class="j vits2" href="arch/vits2_architecture.html#infer/dur/dp" target="_blank">VITS2</a>
+            <a class="j vits2" href="arch/vits2_architecture.html#train/dstep/dur/net_dur" target="_blank">識別器</a>
+          </td>
+        </tr>
+        <tr>
+          <td><strong>3. PosteriorEncoder の入力</strong></td>
+          <td><span class="badge train">学習のみ</span></td>
+          <td>線形スペクトログラム（513 ビン）→ 後でメル変換</td>
+          <td>最初からメルスペクトログラム（80 帯域）を入力し再利用</td>
+          <td>
+            <a class="j vits" href="arch/vits_architecture.html#train/enc_q/pre" target="_blank">VITS</a>
+            <a class="j vits2" href="arch/vits2_architecture.html#train/enc_q/pre" target="_blank">VITS2</a>
+          </td>
+        </tr>
+        <tr>
+          <td><strong>4. MAS のアライメント探索</strong></td>
+          <td><span class="badge train">学習のみ</span></td>
+          <td>スコア表そのままから最良経路を探索</td>
+          <td>学習初期にガウスノイズを足す（Noise-Scaled MAS）</td>
+          <td>
+            <a class="j vits" href="arch/vits_architecture.html#train/mas" target="_blank">VITS</a>
+            <a class="j vits2" href="arch/vits2_architecture.html#train/mas/eps" target="_blank">VITS2</a>
+          </td>
+        </tr>
+        <tr>
+          <td><strong>5. 音素間の空白記号</strong></td>
+          <td><span class="badge both">推論・学習</span></td>
+          <td><code>add_blank: true</code>（音素間に空白を挟む）</td>
+          <td><code>add_blank: false</code>（空白なしで学習可能）</td>
+          <td>
+            <a class="j vits" href="arch/vits_architecture.html#infer/enc_p/emb" target="_blank">VITS</a>
+            <a class="j vits2" href="arch/vits2_architecture.html#infer/enc_p/emb" target="_blank">VITS2</a>
+          </td>
+        </tr>
+        <tr>
+          <td><strong>6. 話者条件付き TextEncoder</strong></td>
+          <td><span class="badge note">補足</span></td>
+          <td>TextEncoder に話者条件なし</td>
+          <td>論文では 3 層目に話者埋め込みを追加（本モデルは単一話者のため非通過）</td>
+          <td>
+            <a class="j vits2" href="arch/vits2_architecture.html#infer/enc_p" target="_blank">VITS2</a>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2 class="sec-title">詳細比較と該当箇所へのリンク</h2>
+  <div class="cards">
+
+    <article class="card">
+      <div class="card-head">
+        <span class="card-num">1</span>
+        <h3>Flow の Coupling 層に Transformer を追加</h3>
+        <span class="badge both">推論・学習</span>
+      </div>
+      <div class="compare">
+        <div class="col vits">
+          <div class="col-label">VITS — ResidualCouplingLayer</div>
+          <p>片方のチャネル <code>x0</code> からずらし量 <code>m</code> を計算する本体が WaveNet（畳み込み 4 層）のみ。局所的なフレームしか見られない。</p>
+        </div>
+        <div class="col vits2">
+          <div class="col-label">VITS2 — ResidualCouplingTransformersLayer</div>
+          <p>WaveNet の前に 2 層・96ch の小さな Transformer（<code>pre_transformer</code>）と残差接続 <code>x0_ + x0</code> を追加。離れたフレーム間の関係（抑揚やリズム）も取り込める。</p>
+        </div>
+      </div>
+      <div class="links">
+        <a class="j vits" href="arch/vits_architecture.html#infer/flow/blk/cpl" target="_blank"><span class="tag">推論</span>VITS: ResidualCouplingLayer</a>
+        <a class="j vits2" href="arch/vits2_architecture.html#infer/flow/blk/cpl/pt" target="_blank"><span class="tag">推論</span>VITS2: pre_transformer</a>
+        <a class="j vits" href="arch/vits_architecture.html#train/flow/blk/cpl" target="_blank"><span class="tag">学習</span>VITS: ResidualCouplingLayer</a>
+        <a class="j vits2" href="arch/vits2_architecture.html#train/flow/blk/cpl/pt" target="_blank"><span class="tag">学習</span>VITS2: pre_transformer</a>
+      </div>
+    </article>
+
+    <article class="card">
+      <div class="card-head">
+        <span class="card-num">2</span>
+        <h3>継続長の識別器（GAN）の導入と予測器の簡略化</h3>
+        <span class="badge both">推論・学習</span>
+      </div>
+      <div class="compare">
+        <div class="col vits">
+          <div class="col-label">VITS — StochasticDurationPredictor</div>
+          <p>Neural Spline Flow を使った複雑な確率的予測器で継続長を学習・推論。推論時に乱数を使うため、同じ文でも毎回リズムが少し変わる。Generator の損失は 5 種類。</p>
+        </div>
+        <div class="col vits2">
+          <div class="col-label">VITS2 — DurationPredictor + DurationDiscriminatorV2</div>
+          <p>予測した長さの並びが人間らしいかを見分ける <strong>継続長の識別器</strong>（<code>net_dur_disc</code>）を追加し、Generator 側にも 6 つ目の損失 <code>loss_dur_gen</code> を追加。本モデル（<code>use_sdp: false</code>）では予測器自体は Conv1d 2 層の決定論的モデルになり、推論時に乱数を使わない。</p>
+        </div>
+      </div>
+      <div class="links">
+        <a class="j vits" href="arch/vits_architecture.html#infer/dur/dp" target="_blank"><span class="tag">推論</span>VITS: StochasticDurationPredictor</a>
+        <a class="j vits2" href="arch/vits2_architecture.html#infer/dur/dp" target="_blank"><span class="tag">推論</span>VITS2: DurationPredictor</a>
+        <a class="j vits" href="arch/vits_architecture.html#train/dur/dp" target="_blank"><span class="tag">学習</span>VITS: 継続長の学習 (SDP)</a>
+        <a class="j vits2" href="arch/vits2_architecture.html#train/dur/dp" target="_blank"><span class="tag">学習</span>VITS2: 継続長の学習 (DP)</a>
+        <a class="j vits2" href="arch/vits2_architecture.html#train/dstep/dur/net_dur" target="_blank"><span class="tag">学習</span>VITS2: DurationDiscriminatorV2</a>
+        <a class="j vits" href="arch/vits_architecture.html#train/gstep/all" target="_blank"><span class="tag">学習</span>VITS: Generator 5 損失</a>
+        <a class="j vits2" href="arch/vits2_architecture.html#train/gstep/dgen" target="_blank"><span class="tag">学習</span>VITS2: loss_dur_gen（6 つ目の損失）</a>
+      </div>
+    </article>
+
+    <article class="card">
+      <div class="card-head">
+        <span class="card-num">3</span>
+        <h3>PosteriorEncoder の入力を線形 → メルスペクトログラムへ変更</h3>
+        <span class="badge train">学習のみ</span>
+      </div>
+      <div class="compare">
+        <div class="col vits">
+          <div class="col-label">VITS — 線形スペクトログラム（513 ビン）</div>
+          <p><code>PosteriorEncoder</code> は 513 ビンの線形スペクトログラムを受け取り 192ch へ圧縮。再構成損失の計算時に <code>spec_to_mel_torch</code> で別途 80 帯域メルへ変換する。</p>
+        </div>
+        <div class="col vits2">
+          <div class="col-label">VITS2 — メルスペクトログラム（80 帯域）</div>
+          <p><code>use_mel_posterior_encoder: true</code> により最初から 80 帯域メルを入力（<code>Conv1d 80→192</code>）。再構成損失の正解メルもそのまま使い回す（<code>mel = spec</code>）ため変換が不要。</p>
+        </div>
+      </div>
+      <div class="links">
+        <a class="j vits" href="arch/vits_architecture.html#train/enc_q/pre" target="_blank"><span class="tag">学習</span>VITS: Conv1d 513→192</a>
+        <a class="j vits2" href="arch/vits2_architecture.html#train/enc_q/pre" target="_blank"><span class="tag">学習</span>VITS2: Conv1d 80→192</a>
+        <a class="j vits" href="arch/vits_architecture.html#train/mel/ref/gt" target="_blank"><span class="tag">学習</span>VITS: spec_to_mel_torch</a>
+        <a class="j vits2" href="arch/vits2_architecture.html#train/mel/ref/same" target="_blank"><span class="tag">学習</span>VITS2: mel = spec</a>
+      </div>
+    </article>
+
+    <article class="card">
+      <div class="card-head">
+        <span class="card-num">4</span>
+        <h3>MAS（アライメント探索）にノイズを加える（Noise-Scaled MAS）</h3>
+        <span class="badge train">学習のみ</span>
+      </div>
+      <div class="compare">
+        <div class="col vits">
+          <div class="col-label">VITS — 通常の MAS</div>
+          <p>音素とフレームのもっともらしさ表 <code>neg_cent</code> から、そのまま動的計画法で最良経路を探索する。</p>
+        </div>
+        <div class="col vits2">
+          <div class="col-label">VITS2 — Noise-Scaled MAS</div>
+          <p>探索前にスコア表へ小さなガウスノイズ <code>ε</code>（標準偏差の 1% から開始し学習が進むと 0 に減衰）を足すことで、学習初期に局所的な対応へ固まるのを防ぐ。</p>
+        </div>
+      </div>
+      <div class="links">
+        <a class="j vits" href="arch/vits_architecture.html#train/mas" target="_blank"><span class="tag">学習</span>VITS: MAS</a>
+        <a class="j vits2" href="arch/vits2_architecture.html#train/mas/eps" target="_blank"><span class="tag">学習</span>VITS2: ノイズ ε</a>
+        <a class="j vits2" href="arch/vits2_architecture.html#train/mas/noisy" target="_blank"><span class="tag">学習</span>VITS2: neg_cent + ε</a>
+      </div>
+    </article>
+
+    <article class="card">
+      <div class="card-head">
+        <span class="card-num">5</span>
+        <h3>音素間の空白記号（<code>add_blank</code>）の不要化</h3>
+        <span class="badge both">推論・学習</span>
+      </div>
+      <div class="compare">
+        <div class="col vits">
+          <div class="col-label">VITS — add_blank: true</div>
+          <p>音素と音素の間に空白記号を挟んで入力する。Embedding の出力ヒートマップを見ると、1 列おきに同じ空白ベクトルが並ぶ縞模様が見える。</p>
+        </div>
+        <div class="col vits2">
+          <div class="col-label">VITS2 — add_blank: false</div>
+          <p>Noise-Scaled MAS やメル入力などの改善により、空白記号を挟まなくても安定したアライメントが学習できる。Embedding の 1 列おきの縞模様が消えている。</p>
+        </div>
+      </div>
+      <div class="links">
+        <a class="j vits" href="arch/vits_architecture.html#infer/enc_p/emb" target="_blank"><span class="tag">推論</span>VITS: nn.Embedding（空白あり）</a>
+        <a class="j vits2" href="arch/vits2_architecture.html#infer/enc_p/emb" target="_blank"><span class="tag">推論</span>VITS2: nn.Embedding（空白なし）</a>
+      </div>
+    </article>
+
+    <article class="card">
+      <div class="card-head">
+        <span class="card-num">6</span>
+        <h3>補足：話者条件付き TextEncoder（本モデルでは未使用）</h3>
+        <span class="badge note">複数話者モデル向け</span>
+      </div>
+      <p style="margin: 0 0 8px; font-size: 13.5px;">
+        VITS2 論文では複数話者モデル向けに <code>TextEncoder</code> の 3 層目の手前（<code>cond_layer_idx=2</code>）で話者埋め込みを足す変更も提案されています。
+        ただし <code>vits2_architecture.html</code> で使用している公開モデル（LJSpeech・単一話者、<code>n_speakers: 0</code>）ではこの分岐を通らないため、図には現れません。
+      </p>
+      <div class="links">
+        <a class="j vits2" href="arch/vits2_architecture.html#infer/enc_p" target="_blank"><span class="tag">推論</span>VITS2: TextEncoder</a>
+      </div>
+    </article>
+
+  </div>
+
+  <footer>
+    対象ファイル: <code>vits_architecture.html</code>（jaywalnut310/vits, LJSpeech） / <code>vits2_architecture.html</code>（p0p4k/vits2_pytorch, vits2_ljs_nosdp）
+  </footer>
+</div>
+</body>
+</html>

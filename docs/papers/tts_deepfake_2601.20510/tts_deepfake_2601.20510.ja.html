@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>高度な音声合成モデルの時代における音声ディープフェイク検出</title>
+<script>
+window.MathJax = {
+  tex: {
+    inlineMath: [['$', '$'], ['\\(', '\\)']],
+    displayMath: [['$$', '$$'], ['\\[', '\\]']],
+    processEscapes: true
+  },
+  svg: { fontCache: 'global' }
+};
+</script>
+<script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js" id="MathJax-script" async></script>
+<link rel="stylesheet" href="../paper.css">
+<script src="../paper.js" defer></script>
+</head>
+<body data-paper="deepfake26">
+<div class="layout">
+  <aside class="toc-aside" aria-label="目次"></aside>
+  <article class="paper-article">
+<header class="paper-header">
+<h1>高度な音声合成モデルの時代における音声ディープフェイク検出</h1>
+<p class="paper-en-title">Audio Deepfake Detection in the Age of Advanced Text-to-Speech models</p>
+<p class="authors">Robin Singh, Aditya Yogesh Nair, Fabio Palumbo, Florian Barbaro, Anna Dyka, Lohith Rachakonda</p>
+</header>
+
+<details class="toc-mobile"></details>
+
+<div class="abstract-box"><h2>概要</h2>
+<p id="abstract1.1">近年の音声合成（Text-to-Speech: TTS）システムの進歩により、合成音声のリアルさは大幅に増し、音声ディープフェイク検出に新たな課題が生じている。本研究ではストリーミング型、LLM ベース、非自己回帰型のアーキテクチャをそれぞれ代表する 3 つの最先端 TTS モデル、Dia2、Maya1、MeloTTS の比較評価を行う。DailyDialog データセットを用いて 12,000 個の合成音声サンプルからなるコーパスを生成し、意味レベル、構造レベル、信号レベルのアプローチを含む 4 つの検出フレームワークで評価した。</p>
+<p id="abstract1.2">その結果、検出器の性能は生成の仕組みによって大きくばらつくことが明らかになった。ある TTS アーキテクチャに有効なモデルが、別のもの、とりわけ LLM ベースの合成に対しては機能しないことがある。これに対し、相補的な分析レベルを組み合わせたマルチビュー検出アプローチは、評価したすべてのモデルに対して頑健な性能を示す。これらの知見は、単一のパラダイムに基づく検出器の限界を浮き彫りにし、進化し続ける音声ディープフェイクの脅威に対処するには統合的な検出戦略が必要であることを強調するものである。</p>
+</div>
+<section id="S1"><h2>1 はじめに</h2>
+<p id="S1.p1.1">ニューラル音声合成（TTS）技術の急速な進歩は、諸刃の剣を生み出した。これらのシステムは、アクセシビリティや創造的表現に新たな可能性を開いた一方で、かつてないリアルさを備えた新種の音声ディープフェイクの脅威も可能にした。かつての TTS システムは、ロボットのような特有の韻律と話者バリエーションの乏しさから、それとわかるものであった。今日のモデル、特に大規模言語モデル（LLM）アーキテクチャやフローマッチング（flow matching）による生成手法を活用するモデルは、自然さにおいて人間の音声に匹敵する、感情表現豊かで連続的な複数ターンの会話を生成できる。この能力はアクセシビリティツールやクリエイティブ産業に真の恩恵をもたらすが、同時に声の生体認証の安全性を脅かし、誤情報のリスクを増幅させ、証拠としての音声への信頼を損なう。</p>
+<p id="S1.p2.1">音声ディープフェイクの検出は長らく、ニューラルボコーダが残す特定のアーティファクトを見つけること、あるいは時間周波数表現の不規則性を検出することに頼ってきた。長年にわたり、ASVspoof 2021 の Logical Access（LA）チャレンジと DeepFake（DF）チャレンジが、この分野を前進させる主要なベンチマークとしての役割を果たし、ますます高度な対策手法の開発を促してきた [<a href="#bib.bib6">1</a>]。その例として、AASIST [<a href="#bib.bib7">2</a>] のようなグラフベースのアテンションアーキテクチャ、wav2vec 2.0 や Whisper を活用する自己教師あり学習アプローチ [<a href="#bib.bib4">3</a>, <a href="#bib.bib2">4</a>]、RawNet2 [<a href="#bib.bib8">5</a>] のような生波形を扱うエンドツーエンド分類器が挙げられる。しかし、この進歩は重大な脆弱性を覆い隠している。フォレンジックのコミュニティは、ボコーダベースの古い TTS システムを前提に設計されたベンチマークへの依存を強めてきたのである。その間に、脅威の様相は劇的に変化した。2024 年末から 2025 年初頭にかけて公開されたモデルである Dia2、Maya1、MeloTTS はそれ以前のモデルとは根本的に異なるアーキテクチャを採用している。これらのシステムは、ストリーミングでの文脈認識、階層的ニューラルコーデック、非自己回帰型の合成パラダイムを取り入れている。古いディープフェイクだけで学習した検出器が、こうした新しい攻撃ベクトルに汎化する保証はない。</p>
+<p id="S1.p3.1">この汎化ギャップは、単なる学術上の問題ではない。既存研究は有望ではあるものの、検出性能に非対称性があることを明らかにしており、普遍的に有効な単一の検出パラダイムは存在しないことが示唆される。Kawa らは実環境（in-the-wild）データに対する Whisper の頑健性を示した [<a href="#bib.bib2">4</a>] が、我々自身の結果（4 節）は、新しい TTS モデルに対しては Whisper がうまく機能しない可能性を示唆している。XLS-R-SLS のような階層的特徴融合手法は、自己回帰型のアーティファクトに対して高い実験結果を示しているが、フローマッチング系のシステムに対する性能は明らかにされていない [<a href="#bib.bib3">6</a>]。さらに、現代のアーキテクチャのフォレンジック上の痕跡（階層的コーデックによる量子化アーティファクトや、フローベースの生成器によるスペクトルの平滑化）は十分に理解されておらず、大部分が定量化されないままである。</p>
+<p id="S1.p4.1">本研究はまさにこのギャップを埋めるために設計したものである。3 つの最先端 TTS モデルを 4 つの異なる検出フレームワークに対して体系的に評価することで、現代のニューラル音声合成の多様性に検出アーキテクチャがどう反応するかについて、初めての実証的な特徴づけを提供する。本研究の貢献は以下のとおりである。</p>
+<ol><li><p id="S1.I1.i1.p1.1">3 つの異なる TTS パラダイム、すなわちストリーミング対話合成（Dia2）、LLM ベースのニューラルコーデック生成（Maya1）、非自己回帰型フローマッチング（MeloTTS）にまたがる、12,000 個の合成音声サンプルからなる新しいデータセット [<a href="#bib.bib23">7</a>] を構築する。すべてのサンプルは <em>DailyDialog</em> コーパス [<a href="#bib.bib1">8</a>] に由来しており、言語面および会話としてのリアルさが確保されている。</p>
+</li>
+<li><p id="S1.I1.i2.p1.1">意味理解（Whisper-MesoNet）[<a href="#bib.bib2">4</a>]、階層的表現学習（XLS-R-SLS）[<a href="#bib.bib3">6</a>]、構造的グラフモデリング（SSL-AASIST）[<a href="#bib.bib4">3</a>]、大規模基盤モデル（MMS-300M）[<a href="#bib.bib9">9</a>] を組み合わせた多面的な検出戦略を採用し、多様な分析の視点を提供する。</p>
+</li>
+<li><p id="S1.I1.i3.p1.1">意味ベースの検出器が LLM ベースの TTS に対して系統的な脆弱性を示すこと、一方で階層的融合モデルは自己回帰型のアーティファクトを捉えることに優れるものの、フローマッチング系のシステムに対してはうまく機能しないことを、初めて実証する。これらの知見は、現代の TTS アーキテクチャの全範囲にわたって頑健な単一の検出アプローチは存在しないことを示唆している。</p>
+</li>
+<li><p id="S1.I1.i4.p1.1">UncovAI のプロプライエタリな音声ディープフェイク検出モデル [<a href="#bib.bib24">10</a>] が、すべての攻撃ベクトルにわたってほぼ完全な分離を達成することを示す。</p>
+</li>
+</ol>
+<p id="S1.p6.1">本論文の残りの構成は以下のとおりである。まず関連研究を概観し、TTS の脅威の進化と、検出における基盤モデルの役割に焦点を当てる。3 節では、データセットの構築、モデル、評価方法を詳述する。4 節では、検出フレームワークごとに整理して実験結果を示す。最後に 5 節で、得られた知見を総括し、フォレンジックのコミュニティにとっての意味を論じる。</p>
+</section>
+<section id="S2"><h2>2 関連研究</h2>
+<section id="S2.SS1"><h3>2.1 TTS の脅威の進化: ボコーダから基盤モデルへ</h3>
+<p id="S2.SS1.p1.1">音声ディープフェイク検出の歴史は、防御の対象となる技術によって形作られてきた。初期の研究は、2010 年代後半に TTS の主流であった WaveNet や WaveGlow などのニューラルボコーダによるアーティファクトの特定に重点を置いていた。ASVspoof 2019 および 2021 のチャレンジシリーズは、フォレンジックのコミュニティに大規模なベンチマークを提供し、検出を話者照合（speaker verification）のセキュリティの一分野として確立した [<a href="#bib.bib6">1</a>]。しかし、これらのデータセットには本質的な限界があった。特徴的なスペクトルの不連続や位相誤差を残す、古くてよく理解されたボコーダアーキテクチャを対象としてシステムを評価するものだったのである。</p>
+<p id="S2.SS1.p2.1">近年、この状況は劇的に変化した。アーキテクチャ上の根本的な革新であるフローマッチングベースの TTS が、新たなパラダイムとして台頭し始めている。Zheng ら（2025）はこれらのシステムの高速化技術を研究し、フローマッチングモデルが、最先端の拡散モデルや自己回帰モデルのベースラインに匹敵する自然さを保ちながら、リアルタイムファクターが最小で 0.030 という極めて効率的な推論を実現できることを示した [<a href="#bib.bib10">11</a>]。ここで重要なのは速度だけではなく、フォレンジック上の意味合いである。フローマッチング系のシステムは、逐次的なボコーダとはまったく異なる仕組みで音声を生成するため、古いシステムで学習した検出器には見えないアーティファクトを生み出す可能性がある。</p>
+<p id="S2.SS1.p3.1">これと並行して、ニューラルコーデックベースの TTS がもう 1 つの大きな懸念として浮上してきた。Lu ら（2024）は Codecfake データセットを公開し、注目すべき観察を報告した [<a href="#bib.bib11">12</a>]。ボコーダのアーティファクトだけで学習した検出モデルは、コーデックベースのディープフェイクに直面すると壊滅的に失敗するというものである。より正確には、コーデックで学習した検出モデルは、ボコーダで学習したベースラインと比べて平均 EER を 41.4% 削減したことを見いだした。この知見は本研究にとって特に関連が深い。Maya1（SNAC 階層的コーデックを活用する）と Dia2 は、いずれも従来のボコーダ処理ではなくニューラルコーデックの原理で動作するためである。これを踏まえて Chen ら（2025）は分析をさらに進め、コーデックベースのディープフェイクに対する生成元の追跡（source tracing）を導入した [<a href="#bib.bib12">13</a>]。彼らの研究は、コーデック自体がフォレンジック上の指紋になることを認めている。これは諸刃の剣であり、合成を効率的にする生成の仕組みが、検出可能な痕跡も残すのである。</p>
+<p id="S2.SS1.p4.1">脅威モデルを塗り替えつつあるアーキテクチャ上の革新の最後は、ストリーミング音声合成である。Meta の研究は、ストリーミング向けに最適化されたモデルが、リアルタイムかつ低遅延の生成を可能にしながら、人間レベルの自然さ（短い発話で MOS スコア 4.213）を維持できることを示した [<a href="#bib.bib13">14</a>]。これはフォレンジックに特有の課題を突きつける。ストリーミングシステムは、バッチ処理とは根本的に異なる制約の下で動作する。限られた文脈窓と逐次的な生成が生み出すアーティファクトのパターンを、バッチ処理を前提に学習した検出器は認識できない可能性がある。</p>
+</section>
+<section id="S2.SS2"><h3>2.2 検出における自己教師ありモデルと基盤モデル</h3>
+<p id="S2.SS2.p1.1">検出の分野ではここ数年、静かな革命が起きており、手作りの特徴量（MFCC、LFCC）から、事前学習済みの深層表現へと移行してきた。Tak ら（2022）は、AASIST グラフネットワークのフロントエンドとして wav2vec 2.0 を用いる方法を開拓し、早い時期に影響力のある貢献を果たした [<a href="#bib.bib4">3</a>]。彼らの主要な発見は、目を覚まさせるものであった。ファインチューニングとデータ拡張を併用すると、この組み合わせは ASVspoof 2021 LA でわずか 0.82% の EER を達成したのである。この結果は手作りの特徴量で十分だという通念に異議を唱えるものであった。さらに重要なことに、大規模で多様なラベルなしコーパスで学習した自己教師ありモデルは、元の学習分布をはるかに超えて汎化する表現を学習することが示唆された。</p>
+<p id="S2.SS2.p2.1">Kawa ら（2023）はこの知見を、68 万（680,000）時間の多言語音声で事前学習された、さらに大規模な ASR モデルである Whisper に拡張した [<a href="#bib.bib2">4</a>]。彼らが発見したことは直観に反していた。Whisper は、単なるテキスト認識を超えた深い音響特徴を学習していたのである。難度の高い実環境データでテストしたところ、Whisper ベースの特徴量は従来のベースラインを大幅に上回り、等価エラー率（Equal Error Rate: EER）をそれまでの最先端の結果と比べて 21% 削減した。決定的に重要なのは、Whisper エンコーダをなりすまし対策（anti-spoofing）専用にファインチューニングすると、重みを凍結した最良のベースラインからさらに 14.69% 改善することを示した点である。これは、未知の実世界のディープフェイクに汎化するには基盤モデルの適応が極めて重要であることを裏づけている。</p>
+<p id="S2.SS2.p3.1">さらに最近では、より細かな問い、すなわち基盤モデルのどの部分が最も重要なのかが問われ始めている。Wang ら（2024）は wav2vec 2.0 の層選択を体系的に調査し、すべての層がディープフェイク検出に等しく有用なわけではないことを示した [<a href="#bib.bib14">15</a>]。使用する Transformer 層とファインチューニングする層を戦略的に選ぶことで、ASVspoof 2019 LA において最小 0.22% の EER という最先端の性能を達成した。特徴抽出の「深さ」がモデル自体と同じくらい重要であるというこの観察は、以下に述べる階層的アプローチの着想源となった。</p>
+<p id="S2.SS2.p4.1">Zhang ら（2024）は、この考えを XLS-R-SLS アーキテクチャでさらに推し進めた。このアーキテクチャは基盤モデルを一枚岩のブラックボックスとしてではなく、特徴ピラミッドとして扱う [<a href="#bib.bib3">6</a>]。複数の層の情報を明示的に融合し、その重みづけを適応的に学習することで、検出器は異なる抽象度のアーティファクト、すなわち初期の層における低レベルの音響的異常と、後段の層における高レベルの意味的不整合を利用できるようになる。</p>
+<p id="S2.SS2.p5.1">それでも、差し迫った問いが残っていた。規模だけで頑健性を確保できるのか、という問いである。Kommineni ら（2025）は、短時間の音声サンプルに対してさまざまなサイズの Whisper と MMS を比較し、この問いを調査した [<a href="#bib.bib15">16</a>]。その結果、大きいモデルほど（Whisper-Large と Tiny の比較）短い入力に対する頑健性をよく維持することがわかった。これは、基盤モデルのサイズが短時間タスクでの性能と相関することを示唆しており、フォレンジックにおける頑健性にも意味を持つ。しかし彼らの研究は、この関係が単純ではないことも浮き彫りにした。音声の長さに応じた性能低下の仕方はモデルごとに異なり、最適な容量は未解決の問題のままである。</p>
+</section>
+<section id="S2.SS3"><h3>2.3 実環境のシナリオにおける汎化の課題</h3>
+<p id="S2.SS3.p1.1">ディープフェイク検出において最も謙虚にさせられる発見は、おそらく研究者が「ドメイン健忘（domain amnesia）」と呼ぶようになったギャップであろう。Müller ら（2022）[<a href="#bib.bib16">17</a>] はこの現象を体系的に記録した。ASVspoof で 99% の正解率を達成する検出器が、ドメイン外のデータでは EER $&gt;$ 50% を示すのである。言い換えれば、検出器は実験室環境に特有のアーティファクトをあまりに徹底して学習するため、現実世界のディープフェイクを検出する方法を忘れてしまう。</p>
+<p id="S2.SS3.p2.1">研究コミュニティは、より現実的なベンチマークを通じてこの問題に取り組み始めている。Deepfake-Eval-2024 ベンチマークは、分水嶺となる出来事である [<a href="#bib.bib17">18</a>]。これは入念に選別された合成音声からなるのではなく、2024 年にソーシャルメディア、ディープフェイク検出プラットフォーム、クラウドソーシングによる投稿から収集された本物のディープフェイクで構成される。52 言語にわたり、44 時間の動画、56.5 時間の音声、1,975 枚の画像を含み、最新の改ざん技術を網羅している。最も決定的なのは、研究者が最先端のモデルを Deepfake-Eval-2024 でテストした際の厳しい結果である。音声モデルの AUC は、従来のベンチマークと比べて約 50% 低下した。この知見は、既存の評価プロトコルがいかに時代遅れになっているかを如実に示している。</p>
+<p id="S2.SS3.p3.1">ASVspoof 2021、Deepfake In-The-Wild、Deepfake-Eval-2024 を問わず、既存のすべてのベンチマークに顕著に欠けているのは、2024〜2025 年に公開された最新の TTS アーキテクチャで生成されたディープフェイクである。これらのデータセットのいずれにも、Dia2、Maya1、MeloTTS による音声は含まれていない。このギャップは些細な見落としではなく、現代のディープフェイクの脅威に対する我々の集合的な理解における重大な脆弱性を表している。本研究はこのギャップに直接取り組む第一歩である。</p>
+<p id="S2.SS3.p4.1">アーキテクチャの新しさ以外にも、汎化問題には驚くほど注目されてこなかった側面がある。それは感情表現である。現代の TTS システムは、笑い声、ため息、ささやき声など、感情を伝える声の性質を備えた、中立的でない音声にますます対応するようになっている。しかし、ディープフェイク検出研究の大多数は、中立的な読み上げ音声のコーパスで行われてきた。我々の知る限り、こうした新しいアーキテクチャが生成する感情表現豊かなディープフェイクに対して検出器が頑健であり続けるかどうかを、体系的に評価した研究はない。本研究ではインラインの感情タグづけに対応する Maya1 を用いることで、このギャップに暗黙的に取り組む。</p>
+<p id="S2.SS3.p5.1">最後に、ストリーミング音声は、十分に研究されていない汎化の課題を提示する。ほとんどのディープフェイク検出システムは、設計上バッチ処理を前提としている。すなわち、音声ファイル全体が利用可能であり、発話全体に対して分析が行われる。一方、ビデオ通話、音声アシスタント、スマートスピーカーといった現実の音声インターフェースは、逐次的に動作する。それにもかかわらず、ストリーミングのディープフェイクを検出する研究は依然として乏しい。ストリーミング対話のために明示的に設計された Dia2 を含めたのは、このギャップが動機である。</p>
+</section>
+</section>
+<section id="S3"><h2>3 手法</h2>
+<section id="S3.SS0.SSS1"><h3>3.0.1 TTS モデル</h3>
+<p id="S3.SS0.SSS1.p1.1">モデルの選択は意図的なものであり、多様性を重視した。2024〜2025 年に公開された 3 つのシステムを選び、それぞれが音声合成の中核的な問題に対する根本的に異なるアプローチを代表するようにした。ストリーミング向けに最適化されたアーキテクチャからフローマッチング系のシステムまでをカバーすることで、我々のディープフェイクデータセットが現代の生成の仕組みの全範囲、ひいては検出システムが識別を学ばなければならないアーティファクトの全範囲を網羅するようにしている。</p>
+<section id="S3.SS0.SSS1.Px1"><h4>Dia2</h4>
+<p id="S3.SS0.SSS1.Px1.p1.1">最初に取り上げたのは、Nari Labs が開発した 20 億（2-billion）パラメータのシステムである Dia2 [<a href="#bib.bib18">19</a>] である。Dia2 に惹かれたのは、孤立した文の合成ではなく、ストリーミング対話に明確に焦点を当てている点である。従来の TTS システムのほとんどは、我々が「音響的健忘（acoustic amnesia）」と呼ぶ問題を抱えている。各文がゼロから生成され、前のターンの記憶を持たないのである。その結果、モデルが内部状態をリセットするたびに、声質と韻律に微妙だが気づく程度のずれが生じる。Dia2 はこの問題を、Deep-Inherited Attention（DIA）アーキテクチャによって解決する。各文を独立した問題として扱うのではなく、過去の対話ターンの Key-Value キャッシュを保持することで、会話履歴全体に数学的に条件づけられた状態を保てる。これはディープフェイクの生成側には決定的な利点を、検出側には決定的な課題をもたらす。長い複数ターンの会話をほぼ完全な一貫性で合成できるようになり、古い検出器が頼りにしていた連結アーティファクトや無音の隙間がなくなるのである。</p>
+<p id="S3.SS0.SSS1.Px1.p2.1">おそらく同じくらい重要なのが、Dia2 の入力ストリーミング機能である。合成の前に文全体がそろうのを待つのではなく、最初の数語を処理しただけで音声の生成を開始する。これは人間の自然な発話過程を模倣している。我々は頭の中で文を完成させてからではなく、考えながら話すからである。その結果得られるのは、非ストリーミング型の TTS システムに典型的な、発話計画のための間や発話開始の遅れがない、連続的で極めて自然な波形である。このため、Dia2 はフォレンジック検出にとって特に興味深いテストケースとなる。</p>
+</section>
+<section id="S3.SS0.SSS1.Px2"><h4>Maya1</h4>
+<p id="S3.SS0.SSS1.Px2.p1.1">ストリーミングに焦点を当てた Dia2 とは対照的に、まったく異なるパラダイムである、台頭しつつある音声基盤モデル（Speech Foundation Model）の代表として Maya1 を選んだ。30 億（3-billion）パラメータの Llama バックボーンの上に構築された Maya1 は音声合成を言語モデリングの問題として扱う。生波形やスペクトルフレームを予測するのではなく離散的な音声コードを予測するため、大規模言語モデルの意味的推論能力を実質的に活用できる。このモデルは話す前にテキストの意味を理解し、句読点、強調、文脈上のニュアンスを尊重するため、真に知性を感じさせる韻律が生まれる。</p>
+<p id="S3.SS0.SSS1.Px2.p2.1">Maya1 の中核となる技術革新は、Split Nonlinear Audio Codec（SNAC）[<a href="#bib.bib5">20</a>] の使用である。平坦な音響特徴の系列を生成する従来のモデルとは異なり、SNAC は階層を導入する。モデルは音声フレームごとに、3 つの異なる時間解像度で動作する 7 つの別個のトークンを予測する。リズムとペースを定める約 12 Hz の粗いトークンが 1 つ、音素の調音を担う 23 Hz の中間レベルのトークンが 2 つ、スペクトルの細部を捉える 47 Hz のきめ細かいトークンが 4 つである。この階層構造のため、Maya1 のディープフェイクは特有のフォレンジック上の痕跡を残す。すなわち、量子化アーティファクトと、リズムの骨格とスペクトルの細部との間に生じうるずれである。これらの痕跡は、連続波形の生成器が残す位相アーティファクトとは根本的に異なる。</p>
+<p id="S3.SS0.SSS1.Px2.p3.1">基本的な能力に加えて、Maya1 はインラインの感情タグづけを導入している。中立的な音声を生成してから感情の手がかりを後処理で加えるのではなく、笑い声、ささやき声、ため息、言いよどみをテキストプロンプトから直接合成する。この能力が注目に値するのは、既存のディープフェイク検出器のほとんどが中立的な読み上げ音声で学習されているためである。感情表現豊かな合成は、既存のシステムが認識できない可能性のある、倍音の不規則性や標準的でない音響特性をもたらす。Maya1 の感情合成をデータセットに含めることで、この複雑さの層に直面しても検出器が頑健であり続けるかどうかを明示的に検証する。</p>
+</section>
+<section id="S3.SS0.SSS1.Px3"><h4>MeloTTS</h4>
+<p id="S3.SS0.SSS1.Px3.p1.1">3 つ目のモデルである MeloTTS（Melo）[<a href="#bib.bib25">21</a>] は、軽量なエンドツーエンドの敵対的アプローチという、別個のアーキテクチャパラダイムを代表する。Dia2 や Maya1 の巨大な Transformer バックボーンとは異なり、MeloTTS は VITS アーキテクチャ [<a href="#bib.bib26">22</a>] の上に構築されており、音響モデリングと波形生成を単一の統合ネットワークにまとめている。変分オートエンコーダ（VAE）を正規化フロー（Normalizing Flows）および敵対的生成ネットワーク（GAN）と組み合わせることで、従来の 2 段階のパイプライン（スペクトログラム予測 $\rightarrow$ ボコーダ処理）を完全に省いている。この「潜在変数（Latent Variable）」アプローチにより CPU 上で極めて高速な推論が可能となり、リアルタイムのディープフェイクエージェントの有力候補となっている。</p>
+<p id="S3.SS0.SSS1.Px3.p2.1">フォレンジック検出の観点では、この効率性には代償が伴う。MeloTTS は LLM の自己回帰に伴う不具合（例: 幻覚による単語や吃音のような繰り返し）を避けられる一方で、VITS アーキテクチャは高周波帯域に微妙な周期的アーティファクトをもたらす傾向がある。これは、生成器の転置畳み込みの副産物として知られているものである。さらに、Maya1 の離散コーデックによるアーティファクトとは異なり、MeloTTS は GAN ベースのアップサンプリングに典型的な「過度に構造化された」位相パターンを生み出す。こうした系統的な位相の不連続は、何気なく聞いている人間には知覚できないが、生波形の分析やバイスペクトル特徴を利用するディープフェイク検出器には、強く決定論的な手がかりとなる。</p>
+</section>
+</section>
+<section id="S3.SS0.SSS2"><h3>3.0.2 検出モデル</h3>
+<p id="S3.SS0.SSS2.p1.1">ディープフェイク検出器の評価が難しいのは、単一のアプローチでは全体像を見ることができないためである。音声ディープフェイクは複数の視点から検出できる。生波形（位相情報が微細構造を明らかにする）、スペクトル表現（周波数のアーティファクトが表に現れる）、意味モデル（言語的な一貫性を判断できる）などである。Dia2、Maya1、MeloTTS はそれぞれ根本的に異なる生成の仕組みを採用しているため、それぞれが別個のフォレンジック上の痕跡を残す。特定の種類のアーティファクトへの偏りを避けるため、それぞれの分析の視点を代表する 3 つの検出モデルを意図的に選んだ。</p>
+<section id="S3.SS0.SSS2.Px1"><h4>Whisper ベースの検出器（意味的フロントエンド）</h4>
+<p id="S3.SS0.SSS2.Px1.p1.1">最初に採用した検出器は、Kawa ら [<a href="#bib.bib2">4</a>] が導入したフレームワークに従い、Whisper を中心に構築したものである。従来のディープフェイク検出器は長らく、手作りのスペクトル特徴量である MFCC と LFCC に頼ってきた。これらは低レベルの音響特性を効果的に捉えるが、新しい攻撃や変動する録音条件に直面するとうまく機能しない。Whisper は、これとは根本的に異なるものを提供する。68 万（680,000）時間の多様な多言語音声で事前学習されたそのエンコーダは、個々の録音セッションの特定の信号特性とは無関係に、「人間の音声」とは根本的に何<em>である</em>かを学習する。</p>
+<p id="S3.SS0.SSS2.Px1.p2.1">計算負荷を妥当な範囲に抑えるため、Whisper の <code>tiny.en</code> 版（約 39M パラメータ）を用いてこれを実装した。このエンコーダの出力は MesoNet 分類ヘッド、具体的にはもともと動画の偽造を検出するために設計された MesoInception-4 アーキテクチャ [<a href="#bib.bib19">23</a>] に入力される。動画から音声の検出への転用は異例に思えるかもしれないが、このアーキテクチャは Whisper が生成する 2D 特徴マップの処理に極めて有効であることがわかった。</p>
+<p id="S3.SS0.SSS2.Px1.p3.1">重要な点として、Whisper を凍結した特徴抽出器としては使用しなかった。代わりに、パイプライン全体をファインチューニングする Kawa らのアプローチに従った。この適応の段階は極めて重要であり、これによって Whisper の汎用的な ASR 特徴が、なりすまし対策のタスクに特化して調整される。その効果は大きい。Kawa らは、ファインチューニングした Whisper が、実環境データセットにおいて凍結したベースラインと比べて EER を 20% 以上削減し、特にファインチューニングによってそこでの検出が 14.69% 改善したことを示した。本研究の目的に照らすと、これは Whisper-MesoNet の組み合わせが、現代の TTS システムの巧妙なアーティファクトを捉えるのに特に適していることを示唆している。</p>
+</section>
+<section id="S3.SS0.SSS2.Px2"><h4>自己教師ありグラフ検出器（SSL-AASIST）</h4>
+<p id="S3.SS0.SSS2.Px2.p1.1">Whisper の意味的アプローチに対する構造面からの対照として、Tak ら [<a href="#bib.bib4">3</a>] が提案した SSL-AASIST アーキテクチャを採用した。このモデルはフロントエンドの wav2vec 2.0 とバックエンドの AASIST を組み合わせ、音声の異なる部分どうしの関係を明示的にモデル化するシステムを作り上げている。</p>
+<p id="S3.SS0.SSS2.Px2.p2.1">フロントエンドの wav2vec 2.0 XLS-R（0.3B）エンコーダは、Whisper とは根本的に異なる。XLS-R は、書き起こしの付いたラベルあり音声ではなく、436,000 時間のラベルなし多言語音声を用いた対照学習によって学習された。この教師なしアプローチにより、言語的なバイアスなしに生の音響構造を学習する。つまり、音声が何を<em>意味する</em>かではなく、音声が<em>どのように聞こえる</em>かを捉えるのである。フォレンジック検出にとって、これは利点である。我々は探しているアーティファクトに対して特に敏感になるよう、自前の学習セットで XLS-R をファインチューニングした。</p>
+<p id="S3.SS0.SSS2.Px2.p3.1">構造面での妙味は、AASIST バックエンドにある [<a href="#bib.bib7">2</a>]。音声を平坦な系列として扱うのではなく、時間周波数空間の異なる領域をノードで表す異種グラフとしてモデル化する。Self-Attentive Aggregation Layer がどの時間周波数領域が最も重要かを明示的に学習し、いわばフルスタックのフォレンジック分析を作り出す。検出器は次のように問う。高周波の倍音は低周波のリズムと整合しているか。スペクトル包絡は時間を通じて一貫しているか。Tak らは、このアーキテクチャがデータ拡張と組み合わせることで ASVspoof 2021 LA において 0.82% の EER を達成することを示しており、新しい攻撃を検出するための最も頑健なベースラインの 1 つとなっている。</p>
+</section>
+<section id="S3.SS0.SSS2.Px3"><h4>Sensitive Layer Selection（SLS）を用いた XLS-R</h4>
+<p id="S3.SS0.SSS2.Px3.p1.1">SSL-AASIST モデルは良好な性能を示すが、最近の証拠は、このモデルがフォレンジック情報を使い切れていない可能性を示唆している。Zhang ら [<a href="#bib.bib3">6</a>] の研究は、ディープフェイクのアーティファクトが大規模音声モデルの深さ方向に一様に分布しているわけではないことを明らかにした。下位の層は音響的異常（位相の不連続、ボコーダのノイズ）を捉え、上位の層はより抽象的な不整合（韻律の不自然さ、意味上の欠陥）を捉える。</p>
+<p id="S3.SS0.SSS2.Px3.p2.1">XLS-R-SLS アーキテクチャは、XLS-R-300M エンコーダの 24 層を特徴ピラミッドとして扱うことで、この知見を活かしている。最終出力だけを使うのではなく、各層の重みづけを動的に学習する Sensitive Layer Selection（SLS）モジュールを採用し、本物（bonafide）となりすまし（spoof）の区別に最も有効な層を重視する。我々の実装では、選択された「敏感な」層の特徴を融合して専用の全結合分類ヘッドに渡し、（MeloTTS に典型的な）低レベルのボコーダアーティファクトと（Dia2 に典型的な）高レベルの文脈上の欠陥を同時に識別できるフルスタックの検出器を作り上げている。この階層的アプローチは、単一の分析レベルに固執しないため、多様な生成アーキテクチャに直面する場合に特に有用である。</p>
+</section>
+</section>
+<section id="S3.SS1"><h3>3.1 データセット</h3>
+<section id="S3.SS1.SSS1"><h4>3.1.1 DailyDialog</h4>
+<p id="S3.SS1.SSS1.p1.1">現実的な会話シナリオをシミュレートするため、テキスト書き起こしの出典として <em>DailyDialog</em> データセット [<a href="#bib.bib1">8</a>] を利用した。多くの場合読み上げ調の独話で構成される LJSpeech や VCTK などの標準的な TTS コーパスとは異なり、DailyDialog は、人間の日常的なコミュニケーションのニュアンスを捉えるために設計された、高品質な複数ターンの対話データセットである。</p>
+<section id="S3.SS1.SSS1.Px1"><h4>データセットの統計</h4>
+<p id="S3.SS1.SSS1.Px1.p1.1">データセット全体には 13,118 の対話が含まれており、そこから 4,000 個の重複のない対話ターンを無作為に抽出した。表 <a href="#S3.T1">1</a> にまとめるように、このデータセットは日常会話に典型的な、短くテンポのよいやり取りを特徴とする。</p>
+<figure id="S3.T1"><table><tr><th><strong>Metric</strong></th><th><strong>Value</strong></th></tr><tr><td>対話あたりの平均ターン数</td><td>7.9</td></tr><tr><td>発話あたりの平均トークン数</td><td>14.6</td></tr><tr><td>対話あたりの総トークン数</td><td>114.7</td></tr></table>
+<figcaption>表 1: DailyDialog データセットの統計 [<a href="#bib.bib1">8</a>]</figcaption></figure>
+<p id="S3.SS1.SSS1.Px1.p2.1">この構造により、TTS モデルは、長文の読み上げデータセットと比べて、話者交替が頻繁で、より短く変化に富んだ韻律の輪郭を持つ音声を生成することを求められる。</p>
+</section>
+<section id="S3.SS1.SSS1.Px2"><h4>内容と話題</h4>
+<p id="S3.SS1.SSS1.Px2.p1.1">対話は日常生活の 10 の主要カテゴリを扱っており、「人間関係（Relationships）」（33.33%）、「日常生活（Ordinary Life）」（28.26%）、「仕事（Work）」（14.49%）が最も多い。重要なのは、テキストにくだけた構文、質問、割り込み、交感的表現（例: “Oh really?”（えっ、本当?）、“I see”（なるほど））といった要素が含まれることである。TTS モデルは、改まった読み上げデータセットには見られない、適切なイントネーションのパターンを推測しなければならない。</p>
+</section>
+<section id="S3.SS1.SSS1.Px3"><h4>アノテーション</h4>
+<p id="S3.SS1.SSS1.Px3.p1.1">DailyDialog の重要な特徴は、コミュニケーションの意図と感情が人手でアノテーションされている点である。各発話には、<em>怒り（Anger）、嫌悪（Disgust）、恐れ（Fear）、喜び（Happiness）、悲しみ（Sadness）、驚き（Surprise）</em>、<em>中立（Neutral）</em> の 7 つの感情タグのうち 1 つが付けられている。我々は主に生のテキストを使用したが、台本に含まれるこれらの暗黙的な感情の手がかりは、Maya1 のようなモデルがインラインの感情タグづけ機能を働かせる（例: 喜びとラベルづけされた行に対して「嬉しそうな」口調を生成する）ために必要な、意味上の拠り所となる。</p>
+</section>
+</section>
+<section id="S3.SS1.SSS2"><h4>3.1.2 生成データセットの評価</h4>
+<p id="S3.SS1.SSS2.p1.1">合成データセットを検出ベンチマークに用いる前に、まず厳密な定量評価を行い、各 TTS モデルのフォレンジック上の特徴を明らかにした。評価では、合成品質の 5 つの重要な側面、すなわち明瞭度、話者の忠実度、音響的なリアルさ、信号の明瞭さ、内部的な声の一貫性に焦点を当てた。</p>
+<p id="S3.SS1.SSS2.p2.1">明瞭度を測定するため、生成音声を OpenAI の <code>Whisper-large</code> モデル [<a href="#bib.bib21">24</a>] で書き起こし、その結果を <code>jiwer</code> ライブラリで元の DailyDialog の書き起こしと比較して、<strong>単語誤り率（Word Error Rate: WER）</strong> を算出した。WER の値が低いほど、テキストプロンプトの言語的内容によく一致する、より明瞭で聞き取りやすい音声であることを示す。</p>
+<p id="S3.SS1.SSS2.p3.1">話者の忠実度については、<strong>話者類似度（Speaker Similarity: SIM）</strong> を計算し、モデルが目標の声をどの程度うまくクローンしたかを評価した。この指標は、事前学習済みの <code>WavLM</code> エンコーダ [<a href="#bib.bib22">25</a>] を用いてノイズに影響されない頑健な話者表現を抽出し、参照プロンプトの埋め込みと生成出力の埋め込みとのコサイン類似度を測るものである。</p>
+<p id="S3.SS1.SSS2.p4.1">これらの標準的な指標に加えて、<strong>Fréchet Audio Distance（FAD）</strong> [<a href="#bib.bib20">26</a>] を用いて全体的な音響的リアルさを定量化した。FAD は、生成音声の埋め込みの分布を、実録音の参照セットの分布と比較する。スコアが低いほど、合成音声の背景の質感と周波数応答が「本物（bonafide）」の分布と統計的に区別できないことを示す。VGGish の埋め込みを用いる標準的な実装とは異なり、我々は XLS-R wav2vec 2.0 の埋め込みを用いて FAD を計算した。この変更により、この指標は一般的な音声品質ではなく、フォレンジック上のアーティファクトに特に敏感になる。その結果、絶対値（1024 次元の特徴空間のため 100 台の値で報告される）は本研究の中でのみ比較可能であり、スコアが低いほど本物の音声に近い分布であることを示す。また、背景のヒスノイズや量子化ノイズといった低レベルの生成アーティファクトを検出するため、<strong>信号対雑音比（Signal-to-Noise Ratio: SNR）</strong> も計算した。値が高いほど、よりクリーンな信号の合成に対応する。</p>
+<p id="S3.SS1.SSS2.p5.1">最後に、内部的な声の一貫性の尺度として <strong>Acoustic Cluster Tightness（ACT）</strong> を導入した。この指標は、生成された全サンプルとそれら自身の重心とのコサイン類似度の平均として計算され、モデルが安定した明確なペルソナを生み出しているか（スコアが 1.0 に近づく）、それとも文ごとに異なる声の同一性の間を揺れ動いているかを明らかにする。</p>
+<section id="S3.SS1.SSS2.Px1"><h4>結果と考察</h4>
+<p id="S3.SS1.SSS2.Px1.p1.1">表 <a href="#S3.T2">2</a> に、4,000 サンプルのテストセットにおける 3 つのモデルの比較性能を示す。データからは、それぞれの生成アーキテクチャに固有の明確なトレードオフが読み取れる。なお、話者類似度（SIM）は Dia2 については報告していない点に注意が必要である。他のモデルとは異なり、Dia2 はランダム化された複数話者の構成で使用したため、単一の参照に対する類似度の比較は方法論的に妥当でない。</p>
+<figure id="S3.T2"><table><tr><th><strong>Model</strong></th><td><strong>WER ($\downarrow$)</strong></td><td><strong>SIM ($\uparrow$)</strong></td><td><strong>FAD ($\downarrow$)</strong></td><td><strong>ACT ($\uparrow$)</strong></td><td><strong>SNR ($\uparrow$)</strong></td></tr><tr><th><strong>Dia2</strong></th><td>0.0648</td><td>-</td><td>151.61</td><td><strong>0.9806</strong></td><td>-0.03</td></tr><tr><th><strong>Maya1</strong></th><td>0.1122</td><td>0.9627</td><td>140.73</td><td>0.9649</td><td><strong>-0.00</strong></td></tr><tr><th><strong>MeloTTS</strong></th><td><strong>0.0639</strong></td><td><strong>0.9833</strong></td><td><strong>118.34</strong></td><td>0.9267</td><td>-0.02</td></tr><tr><th colspan="6">* Dia2 はランダム化された複数話者での生成のため、SIM を省略した。</th></tr></table>
+<figcaption>表 2: 生成した TTS サンプルの定量評価</figcaption></figure>
+<p id="S3.SS1.SSS2.Px1.p2.1"><strong>MeloTTS</strong> は音響的に最もリアルなシステムとなり、最も低い FAD（118.34）と最良の明瞭度（WER 0.0639）を達成した。VITS ベースのアーキテクチャは、非常に安定した「クリーンな」音声を生成するとみられ、それは優れた話者類似度（0.9833）に反映されている。しかし、クラスタの凝集度（tightness）がやや低い（0.9267）ことは、このリアルさがサンプル間のわずかな質感のばらつきと引き換えに得られていることを示唆している。</p>
+<p id="S3.SS1.SSS2.Px1.p3.1">これに対し、<strong>Dia2</strong> は最も高い内部的一貫性（凝集度 0.9806）を示した。声がランダム化されていることを考えると、この驚くほど高いスコアは、モデルがすべてのサンプルに極めて一貫した<em>音響的痕跡（acoustic signature）</em>、すなわち埋め込み上の特徴を刻み込み、通常は話者の違いによって生じる分散を事実上圧倒していることを示している。<strong>Maya1</strong> は興味深い中間的な位置を占めた。確率的で意味に基づくという性質のため明瞭度ではやや苦戦した（WER 0.1122）が、最も高い信号の明瞭さ（SNR -0.00）を達成した。これは、階層的な SNAC コーデックが、他のシステムを悩ませる背景ノイズのアーティファクトを抑えるのに特に有効であることを示唆している。</p>
+</section>
+</section>
+</section>
+</section>
+<section id="S4"><h2>4 実験と結果</h2>
+<section id="S4.SS1"><h3>4.1 評価指標</h3>
+<p id="S4.SS1.p1.1">検出性能を総合的に評価するため、4 つの標準的なフォレンジック指標を用いた。各指標は、全体的な識別力からセキュリティ上重要な失敗率まで、モデルの信頼性の異なる側面を捉える。</p>
+<ul><li><p id="S4.I1.i1.p1.1"><strong>等価エラー率（Equal Error Rate: EER）:</strong> 生体認証セキュリティの主要な指標である EER は、他人受入率（False Acceptance Rate: FAR）と本人拒否率（False Rejection Rate: FRR）が等しくなる動作点を表す。EER が低いほど、バランスがよく正確なシステムであることを示す。特定の判定しきい値を設定せずにモデルを比較する場合に特に有用である。</p>
+</li>
+<li><p id="S4.I1.i2.p1.1"><strong>曲線下面積（Area Under the Curve: AUC）:</strong> 受信者動作特性（Receiver Operating Characteristic: ROC）曲線の下の面積であり、無作為に選んだディープフェイクのサンプルが、無作為に選んだ本物のサンプルよりも高いなりすましスコアを持つ確率を測る。AUC が 1.0 なら完全な検出器を表し、0.5 なら当て推量を表す。</p>
+</li>
+<li><p id="S4.I1.i3.p1.1"><strong>F1 スコア:</strong> 適合率と再現率の調和平均である。不均衡なシナリオにおけるモデルの有効性を理解し、検出器が単にすべてを拒否したり、すべてを受け入れたりしているのではないことを確かめるうえで極めて重要である。</p>
+</li>
+<li><p id="S4.I1.i4.p1.1"><strong>FRR @ 1% FAR:</strong> これはセキュリティ上きわめて重要な指標である。ディープフェイクの通過を 1% だけ許す（他人受入率）ようにシステムを調整したときの本人拒否率（本物の音声が偽物と判定される頻度）を測る。高度なセキュリティが求められる用途（例: 銀行の音声 ID）では、この厳しいしきい値で低い FRR を維持することが、利用者の不満を防ぐために不可欠である。</p>
+</li>
+</ul>
+</section>
+<section id="S4.SS2"><h3>4.2 検出性能</h3>
+<p id="S4.SS2.p1.1">Dia2、Maya1、MeloTTS で生成した合成データセットに対し、3 つの検出アーキテクチャ、すなわち Whisper-MesoNet、XLS-R-SLS、SSL-AASIST の性能を評価した。以下に、検出モデルごとに分けて結果を示す。</p>
+<section id="S4.SS2.SSS1"><h4>4.2.1 Whisper ベースの検出器</h4>
+<p id="S4.SS2.SSS1.p1.1">表 <a href="#S4.T3">3</a> に Whisper-MesoNet モデルの性能の詳細を示す。このアーキテクチャの等価エラー率（EER）は <strong>MeloTTS</strong> データセットで最も低く、17.05% であり、対応する AUC は 0.8750 であった。これに対し、エラー率が最も高かったのは <strong>Maya1</strong> データセットで、EER は 35.95%、AUC は 0.6640 であった。<strong>Dia2</strong> に対する検出性能はこの両極の間に位置し、EER は 27.20% であった。</p>
+<figure id="S4.T3"><table><tr><th><strong>Dataset</strong></th><th><strong>EER (%)</strong></th><th><strong>AUC</strong></th><th><strong>F1</strong></th><th><strong>FRR@1%FAR</strong></th></tr><tr><th>Dia2</th><td>27.20</td><td>0.8013</td><td>0.7282</td><td>67.65</td></tr><tr><th>Maya1</th><td>35.95</td><td>0.6640</td><td>0.6417</td><td>55.15</td></tr><tr><th>MeloTTS</th><td>17.05</td><td>0.8750</td><td>0.8294</td><td>27.18</td></tr></table>
+<figcaption>表 3: Whisper ベースの検出器の性能</figcaption></figure>
+</section>
+<section id="S4.SS2.SSS2"><h4>4.2.2 XLS-R-SLS 検出器</h4>
+<p id="S4.SS2.SSS2.p1.1">複数層の特徴融合を用いる XLS-R-SLS モデルの結果を表 <a href="#S4.T4">4</a> に示す。このモデルは <strong>Dia2</strong> データセットで最も高い検出能力を示し、EER 7.07%、AUC 0.9745 を達成した。<strong>Maya1</strong> に対する EER は 17.60% であった。一方、このアーキテクチャにとって最も難しかったのは <strong>MeloTTS</strong> データセットで、EER は 27.10%、1% FAR という厳しいしきい値での本人拒否率（FRR）は 85.30% と高かった。</p>
+<figure id="S4.T4"><table><tr><th><strong>Dataset</strong></th><th><strong>EER (%)</strong></th><th><strong>AUC</strong></th><th><strong>F1</strong></th><th><strong>FRR@1%FAR</strong></th></tr><tr><th>Dia2</th><td>7.07</td><td>0.9745</td><td>0.9291</td><td>15.95</td></tr><tr><th>Maya1</th><td>17.60</td><td>0.8882</td><td>0.8240</td><td>62.55</td></tr><tr><th>MeloTTS</th><td>27.10</td><td>0.8018</td><td>0.7292</td><td>85.30</td></tr></table>
+<figcaption>表 4: XLS-R-SLS 検出器の性能</figcaption></figure>
+</section>
+<section id="S4.SS2.SSS3"><h4>4.2.3 SSL-AASIST 検出器</h4>
+<p id="S4.SS2.SSS3.p1.1">表 <a href="#S4.T5">5</a> に SSL-AASIST モデルの性能をまとめる。XLS-R モデルと同様に、この検出器は <strong>Dia2</strong> データセットで最も良い性能を示し、EER 9.18%、AUC 0.9552 を記録した。他のデータセットでは検出精度が低下し、EER は <strong>Maya1</strong> で 19.57%、<strong>MeloTTS</strong> で 23.25% であった。</p>
+<figure id="S4.T5"><table><tr><th><strong>Dataset</strong></th><th><strong>EER (%)</strong></th><th><strong>AUC</strong></th><th><strong>F1</strong></th><th><strong>FRR@1%FAR</strong></th></tr><tr><th>Dia2</th><td>9.18</td><td>0.9552</td><td>0.9085</td><td>17.05</td></tr><tr><th>Maya1</th><td>19.57</td><td>0.8515</td><td>0.8040</td><td>73.62</td></tr><tr><th>MeloTTS</th><td>23.25</td><td>0.8479</td><td>0.7675</td><td>50.42</td></tr></table>
+<figcaption>表 5: SSL-AASIST 検出器の性能</figcaption></figure>
+</section>
+<section id="S4.SS2.SSS4"><h4>4.2.4 UncovAI 検出器</h4>
+<p id="S4.SS2.SSS4.p1.1">最後に、UncovAI のプロプライエタリなモデルによる音声ディープフェイク検出を評価した。</p>
+<p id="S4.SS2.SSS4.p2.1">表 <a href="#S4.T6">6</a> に示すように、このモデルは 3 つの合成データセットすべてでほぼ完全な分離を達成した。<strong>Dia2</strong> と <strong>Maya1</strong> については検出問題を事実上解決し、いずれも 0.99 を超える F1 スコアを達成した。他の検出器を混乱させた難しい <strong>MeloTTS</strong> データセットでも、0.98 を超える F1 スコアを維持した。</p>
+<figure id="S4.T6"><table><tr><th><strong>Dataset</strong></th><th><strong>F1</strong></th></tr><tr><th>Dia2</th><td>0.9991</td></tr><tr><th>Maya1</th><td>0.9965</td></tr><tr><th>MeloTTS</th><td>0.9852</td></tr></table>
+<figcaption>表 6: UncovAI 検出器の性能</figcaption></figure>
+</section>
+</section>
+</section>
+<section id="S5"><h2>5 結論</h2>
+<p id="S5.p1.1">本研究では台頭しつつある 3 つの音声合成アーキテクチャ、Dia2、Maya1、MeloTTS を、一連の先進的な音声ディープフェイク検出器に対して体系的に評価した。得られた知見は、ニューラル音声合成のフォレンジック上のアーティファクトが、基礎となる生成の仕組みに大きく依存しており、攻撃モデルと防御モデルの間に複雑な「じゃんけん」のような力関係を生み出していることを浮き彫りにしている。</p>
+<p id="S5.p2.1"><strong>Whisper ベースのモデル</strong> のような意味を考慮する検出器は、<strong>MeloTTS</strong>（EER 17.05%）のような非自己回帰型システムの異常を識別することに優れることが観察された。これは、フローマッチングアルゴリズムに特徴的なスペクトルの過度な平滑化に敏感であるためと考えられる。しかし、同じ検出器が、<strong>Maya1</strong>（EER 35.95%）のような LLM ベースのシステムに対してはうまく機能しない。こうしたシステムは大規模な事前学習を活用し、人間の音声の「本物（bonafide）」の分布を模倣する、極めて自然で意味的に一貫した韻律を生成するからである。逆に、<strong>XLS-R-SLS</strong> のような構造的な検出器は、<strong>Dia2</strong> の自己回帰型のアーティファクトに対して極めて有効であること（EER 7.07%）がわかり、ストリーミング対話モデルに固有の微妙なアテンションのずれを捉えるには階層的特徴融合が極めて重要であることが示された。</p>
+<p id="S5.p3.1">最も重要なこととして、我々の結果は UncovAI のプロプライエタリな音声ディープフェイク検出モデルの性能を際立たせている。<strong>UncovAI</strong> モデルは、3 つの攻撃ベクトルすべてでほぼ完全な検出率を達成した。TTS モデルがエンドツーエンドの基盤モデルへと進化を続けるなか、検出システムもそれに見合った規模へと拡大し、言語横断的かつマルチドメインの表現を活用して、合成音声と本物の音声の間の縮まり続ける境界を見極めなければならない。今後の研究では、実世界での運用に耐えることを確かめるため、敵対的攻撃や圧縮アーティファクトに対するこれらの基盤検出器の頑健性を調査すべきである。</p>
+</section>
+<section id="S6"><h2>6 謝辞</h2>
+<p id="S6.p1.1">本プロジェクトは、助成 2025-AD011016076 により、GENCI から IDRIS において、スーパーコンピュータ Jean Zay の V100 パーティション上の AI 計算資源およびストレージ資源の提供を受けた。</p>
+</section>
+<h2>参考文献</h2>
+<ul class="references"><li id="bib.bib6">[1] J. Yamagishi, X. Wang, M. Todisco, M. Sahidullah, J. A. Patino, A. Nautsch, X. Liu, K. A. Lee, T. Kinnunen, N. Evans, et al. (2021) ASVspoof 2021: accelerating progress in spoofed and deepfake speech detection. In Proc. Interspeech 2021, pp. 3575–3579. External Links: <a href="https://dx.doi.org/10.21437/Interspeech.2021-380" target="_blank" rel="noopener">Document</a>, <a href="https://www.isca-archive.org/interspeech_2021/yamagishi21_asvspoof.pdf" target="_blank" rel="noopener">Link</a></li>
+<li id="bib.bib7">[2] J. Jung, H. Heo, H. Tak, H. Shim, J. S. Chung, B. Lee, H. Yu, and N. Evans (2022) AASIST: audio anti-spoofing using integrated spectro-temporal graph attention networks. In ICASSP 2022-2022 IEEE International Conference on Acoustics, Speech and Signal Processing (ICASSP), pp. 6367–6371. External Links: <a href="https://dx.doi.org/10.1109/ICASSP46778.2022.9746916" target="_blank" rel="noopener">Document</a></li>
+<li id="bib.bib4">[3] H. Tak, M. Todisco, X. Wang, J. Jung, J. Yamagishi, and N. Evans (2022) Automatic speaker verification spoofing and deepfake detection using wav2vec 2.0 and data augmentation. arXiv preprint arXiv:2202.12233. External Links: <a href="https://arxiv.org/pdf/2202.12233.pdf" target="_blank" rel="noopener">Link</a></li>
+<li id="bib.bib2">[4] P. Kawa, M. Plata, and P. Syga (2023) Improved deepfake detection using whisper features. In Interspeech 2023, pp. 4009–4013. External Links: <a href="https://dx.doi.org/10.21437/Interspeech.2023-1537" target="_blank" rel="noopener">Document</a>, <a href="https://www.isca-archive.org/interspeech_2023/kawa23b_interspeech.pdf" target="_blank" rel="noopener">Link</a></li>
+<li id="bib.bib8">[5] H. Tak, J. Patino, M. Todisco, A. Nautsch, N. Evans, and A. Larcher (2021) End-to-end anti-spoofing with rawnet2. In ICASSP 2021-2021 IEEE International Conference on Acoustics, Speech and Signal Processing (ICASSP), pp. 6369–6373. External Links: <a href="https://dx.doi.org/10.1109/ICASSP39728.2021.9414234" target="_blank" rel="noopener">Document</a></li>
+<li id="bib.bib3">[6] Q. Zhang et al. (2024) Audio deepfake detection with self-supervised xls-r and sensitive layer selection. In OpenReview, External Links: <a href="https://openreview.net/pdf?id=acJMIXJg2u" target="_blank" rel="noopener">Link</a></li>
+<li id="bib.bib23">[7] UncovAI (2026) UncovAI_TTS synthetic and real multilingual text-to-speech dataset. Hugging Face Datasets. External Links: <a href="https://dx.doi.org/10.57967/hf/7548" target="_blank" rel="noopener">Document</a>, <a href="https://huggingface.co/datasets/UncovAI/UncovAI_TTS" target="_blank" rel="noopener">Link</a></li>
+<li id="bib.bib1">[8] Y. Li, H. Su, X. Shen, W. Li, Z. Cao, and S. Niu (2017) DailyDialog: a manually labelled multi-turn dialogue dataset. In Proceedings of the Eighth International Joint Conference on Natural Language Processing (Volume 1: Long Papers), pp. 986–995. External Links: <a href="https://aclanthology.org/I17-1099/" target="_blank" rel="noopener">Link</a></li>
+<li id="bib.bib9">[9] V. Pratap, A. Tjandra, B. Shi, P. Schnell, J. Baulu, A. M. Williamson, W. Hsu, J. Dilley, P. Godard, et al. (2023) Scaling speech technology to 1,000+ languages. arXiv preprint arXiv:2305.13516. External Links: <a href="https://arxiv.org/abs/2305.13516" target="_blank" rel="noopener">Link</a></li>
+<li id="bib.bib24">[10] UncovAI (2026) UncovAI: multi-view detection of ai-generated multimedia content. Note: <code>https://uncovai.com</code>Software platform for detecting AI-generated text, audio, image, and video content</li>
+<li id="bib.bib10">[11] Q. Zheng et al. (2025) Accelerating flow-matching-based text-to-speech via empirically pruned step sampling. In Interspeech 2025, External Links: <a href="https://www.isca-archive.org/interspeech_2025/zheng25d_interspeech.pdf" target="_blank" rel="noopener">Link</a>, <a href="https://dx.doi.org/10.21437/Interspeech.2025-XXXX" target="_blank" rel="noopener">Document</a></li>
+<li id="bib.bib11">[12] Y. Lu, Y. Xie, R. Fu, Z. Wen, J. Tao, Z. Wang, X. Qi, X. Liu, Y. Li, Y. Liu, et al. (2024) Codecfake: an initial dataset for detecting llm-based deepfake audio. In Proc. Interspeech 2024, External Links: <a href="https://dx.doi.org/10.21437/Interspeech.2024-XXXX" target="_blank" rel="noopener">Document</a>, <a href="https://arxiv.org/abs/2406.08112" target="_blank" rel="noopener">Link</a></li>
+<li id="bib.bib12">[13] X. Chen, I. Lin, L. Zhang, J. Du, H. Wu, H. Lee, and J. R. Jang (2025) Codec-based deepfake source tracing via neural audio codec taxonomy. In Proc. Interspeech 2025, External Links: <a href="https://arxiv.org/abs/2505.12994" target="_blank" rel="noopener">Link</a></li>
+<li id="bib.bib13">[14] V. Authors (2021) Transformer-based acoustic modeling for streaming speech synthesis. Meta/Facebook Research. External Links: <a href="https://www.isca-archive.org/interspeech_2021/wu21b_interspeech.pdf" target="_blank" rel="noopener">Link</a></li>
+<li id="bib.bib14">[15] X. Wang et al. (2024) Enhancing voice spoofing detection models with wav2vec 2.0 and layer selection strategy. arXiv preprint arXiv:2402.17127. External Links: <a href="https://arxiv.org/html/2402.17127v1" target="_blank" rel="noopener">Link</a></li>
+<li id="bib.bib15">[16] A. Kommineni et al. (2025) Can speech foundation models effectively identify languages in low-resource multilingual aging populations?. Frontiers in Communications. External Links: <a href="https://dx.doi.org/10.3389/fcomm.2025.12434620" target="_blank" rel="noopener">Document</a>, <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC12434620/" target="_blank" rel="noopener">Link</a></li>
+<li id="bib.bib16">[17] N. M. M. Müller, P. Czempin, F. Dieckmann, A. Froghyar, and K. Böttinger (2022) Does audio deepfake detection generalize?. In Proc. Interspeech 2022,</li>
+<li id="bib.bib17">[18] V. Authors (2025) Deepfake-eval-2024: a multi-modal in-the-wild benchmark for deepfake detection. arXiv preprint arXiv:2503.02857. External Links: <a href="https://arxiv.org/html/2503.02857v1" target="_blank" rel="noopener">Link</a></li>
+<li id="bib.bib18">[19] N. Labs (2025) Dia2: streaming dialogue text-to-speech model. Note: <code>https://github.com/nari-labs/dia2</code></li>
+<li id="bib.bib5">[20] H. Siuzdak et al. (2024) SNAC: multi-scale neural audio codec. arXiv preprint. External Links: <a href="https://arxiv.org/html/2410.14411v1" target="_blank" rel="noopener">Link</a></li>
+<li id="bib.bib25">[21] Q. Zeng, Y. Liu, and M. Team (2024) MeloTTS: high-quality, multi-lingual text-to-speech library. GitHub. Note: <code>https://github.com/myshell-ai/MeloTTS</code></li>
+<li id="bib.bib26">[22] J. Kim, J. Kong, and J. Son (2021) Conditional variational autoencoder with adversarial learning for end-to-end text-to-speech. In International Conference on Machine Learning, pp. 5530–5540. External Links: <a href="https://proceedings.mlr.press/v139/kim21f.html" target="_blank" rel="noopener">Link</a></li>
+<li id="bib.bib19">[23] D. Afchar, V. Nozick, J. Yamagishi, and I. Echizen (2018) MesoNet: a compact facial video forgery detection network. In Proceedings of the 2018 IEEE International Workshop on Information Forensics and Security (WIFS), pp. 1–7. External Links: <a href="https://dx.doi.org/10.1109/WIFS.2018.8630787" target="_blank" rel="noopener">Document</a></li>
+<li id="bib.bib21">[24] A. Radford, J. W. Kim, T. Xu, G. Brockman, C. McLeavey, and I. Sutskever (2022) Robust speech recognition via large-scale weak supervision. arXiv preprint arXiv:2212.04356. External Links: <a href="https://arxiv.org/abs/2212.04356" target="_blank" rel="noopener">Link</a></li>
+<li id="bib.bib22">[25] S. Chen, C. Wang, Z. Chen, Y. Wu, S. Liu, Z. Chen, J. Li, N. Kanda, T. Yoshioka, X. Xiao, et al. (2022) WavLM: large-scale self-supervised pre-training for full stack speech processing. IEEE Journal of Selected Topics in Signal Processing 16 (6), pp. 1505–1518. External Links: <a href="https://dx.doi.org/10.1109/JSTSP.2022.3188113" target="_blank" rel="noopener">Document</a>, <a href="https://arxiv.org/abs/2110.13900" target="_blank" rel="noopener">Link</a></li>
+<li id="bib.bib20">[26] K. Kilgour, M. Zuluaga, D. Roblek, and M. Sharifi (2019) Fréchet audio distance: a reference-free metric for evaluating music enhancement algorithms. In Interspeech 2019, pp. 2350–2354. External Links: <a href="https://dx.doi.org/10.21437/Interspeech.2019-2398" target="_blank" rel="noopener">Document</a>, <a href="https://www.isca-archive.org/interspeech_2019/kilgour19_interspeech.pdf" target="_blank" rel="noopener">Link</a></li>
+</ul>
+
+  </article>
+</div>
+</body>
+</html>

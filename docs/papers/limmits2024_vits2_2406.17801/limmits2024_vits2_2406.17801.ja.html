@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LIMMITS 2024チャレンジのためのVITS2に基づくマルチスピーカー多言語音声クローニングシステム</title>
+<script>
+window.MathJax = {
+  tex: {
+    inlineMath: [['$', '$'], ['\\(', '\\)']],
+    displayMath: [['$$', '$$'], ['\\[', '\\]']],
+    processEscapes: true
+  },
+  svg: { fontCache: 'global' }
+};
+</script>
+<script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js" id="MathJax-script" async></script>
+<link rel="stylesheet" href="../paper.css">
+<script src="../paper.js" defer></script>
+</head>
+<body data-paper="limmits24">
+<div class="layout">
+  <aside class="toc-aside" aria-label="目次"></aside>
+  <article class="paper-article">
+<header class="paper-header">
+<h1>LIMMITS 2024チャレンジのためのVITS2に基づくマルチスピーカー多言語音声クローニングシステム</h1>
+<p class="paper-en-title">A multi-speaker multi-lingual voice cloning system based on VITS2 for LIMMITS 2024 challenge</p>
+<p class="authors">
+  <em>Xiaopeng Wang</em><sup>1</sup>,
+  <em>Yi Lu</em><sup>1</sup>,
+  <em>Xin Qi</em><sup>1</sup>,
+  <em>Zhiyong Wang</em><sup>1</sup>,
+  <em>Yuankun Xie</em><sup>2</sup>,
+  <em>Shuchen Shi</em><sup>3</sup>,
+  <em>Ruibo Fu</em><sup>4,∗</sup>
+</p>
+
+<p class="affil">
+  <sup>1</sup>中国科学院大学 人工知能学院　
+  <sup>2</sup>中国伝媒大学 情報通信工学院　
+  <sup>3</sup>上海第二工業大学　
+  <sup>4</sup>中国科学院自動化研究所<br>
+  wangxiaopeng22@mails.ucas.ac.cn, ruibo.fu@nlpr.ia.ac.cn
+</p>
+</header>
+
+<details class="toc-mobile"></details>
+
+<div class="abstract-box">
+  <h2>概要</h2>
+  <p>本論文ではLIMMITS'24チャレンジ、特にTrack 2を主な対象として開発した音声合成システムを紹介する。本チャレンジの目的は、男女両話者を含む7つのインド語族言語を対象とした、音声クローニング機能を備えたマルチスピーカー多言語インドText-to-Speech(TTS)システムを構築することである。システムはチャレンジデータを用いて訓練し、ターゲット話者への少数ショット音声クローニングのためにファインチューニングを行った。評価では、7言語すべてにわたる単一言語合成およびクロスリンガル合成が行われ、自然性と話者類似度を主観テストで評価した。本システムはVITS2アーキテクチャを採用し、多言語IDおよびBERTモデルを付加することで文脈的な言語理解を強化している。追加データの使用が許可されていないTrack 1では、Speaker Similarity(話者類似度)スコア4.02を達成した。追加データの使用が許可されているTrack 2では、Speaker Similarityスコア4.17を達成した。</p>
+  <p class="index-terms"><em>キーワード</em>— マルチスピーカー、多言語、Text to Speech、VITS2、LIMMITS'24チャレンジ</p>
+</div>
+
+<h2>1. はじめに</h2>
+
+<p>LIMMITS'24チャレンジ [<a href="#ref1">1</a>]は、ICASSP 2024の一部として開催され、マルチスピーカー多言語Text-to-Speech(TTS)モデル [<a href="#ref2">2</a>] の発展における重要な節目を示している。今年のチャレンジは、昨年のマラーティー語・ヒンディー語・テルグ語に焦点を当てた構成を拡張し、ベンガル語・チャッティースガル語・英語・カンナダ語を追加した結果、7言語14話者からなるコーパスをカバーするものとなっている。参加者は、14話者を含む多言語ベースモデルを用いたTTS音声クローニングを探求できる。チャレンジの複雑さはさらに高められており、VCTKやLibriTTSのような追加のマルチスピーカーコーパスを使った訓練が可能で、ゼロショット音声クローニングシナリオも導入されている。少数言語であるチャッティースガル語を含む7言語で合計560時間の高品質TTSデータが提供され、参加者の取り組みを支援している。厳密な評価では、単一言語合成とクロスリンガル合成の両方がカバーされ、自然性と話者類似度の主観テストによって評価される。</p>
+
+<p>追加訓練データの使用が制限されているTrack 1では、シングルステージのマルチスピーカーTTSモデルであるVITS2 [<a href="#ref3">3</a>] を実装した。チャレンジの多言語入力要件に対応するため、テキストエンコーダに言語条件を統合するなど、モデルに複数の改変を加えた。この適応により、Track 1において自然性のMean Opinion Score(MOS)3.04およびSpeaker Similarityスコア4.02を達成した。</p>
+
+<p>追加訓練データの使用が許可されているTrack 2においても、引き続きVITS2アーキテクチャを利用した。Track 1とは異なり、文脈理解を強化し韻律的パフォーマンスを改善するため、テキストエンコーダの前にIndicBERT [<a href="#ref4">4</a>] を組み込んだ。訓練データについては、より広いデータドメインにわたる精度と自然性を向上させるため、コンペティションの訓練データにVCTKデータセット（ターゲット話者を除く）を組み合わせた。このアプローチにより、Track 2において自然性のMOS 3.12およびSpeaker Similarityスコア4.17を達成した。</p>
+
+<h2>2. システムの説明</h2>
+
+<h3>2.1. テキスト前処理</h3>
+
+<p>本システムは入力として音素を使用し、espeak [<a href="#ref5">5</a>] ツールを用いてベンガル語・カンナダ語・テルグ語・ヒンディー語・マラーティー語を国際音声記号(IPA)に変換する。espeakはチャッティースガル語をサポートしていないため、代替手段として、チャッティースガル語と近縁言語であるヒンディー語用のIPAに変換する方法を実装した。このアプローチは理想的ではないが、直接的なサポートが存在しない状況でチャッティースガル語を含む複数言語を扱うための実行可能な解決策を提供した。</p>
+
+<h3>2.2. モデルアーキテクチャ</h3>
+
+<p>本システムはVITS2をベースとしたアーキテクチャを採用し、図1に示すように、パフォーマンスを向上させるためにいくつかの改変を加えている。音素シーケンスは埋め込みプロセスを通じて数値表現に変換される。これらの埋め込みベクトルは、テキストエンコーダ内の一連のTransformerブロックによって処理され、自己注意機構を利用して特徴を抽出する。23の主要なインド言語と英語で事前学習されたIndicBERTを使用し、文脈的な意味情報を提供してモデルの表現力を高めている。BERTによって抽出された単語レベルの特徴は、音素の長さに合わせて複製され、テキストエンコーダへの入力前に融合される。テキストエンコーダ内では、文脈データで強化された音素情報を言語IDおよび話者IDと統合し、多様な言語属性と話者アイデンティティを捉える。最終的に、合成音声はターゲット音声として出力される。</p>
+
+
+  
+  <figure><img src="_page_1_Figure_0.jpeg" alt="図 1"><figcaption>Fig. 1. BERTを用いた多言語マルチスピーカーテキストエンコーダ</figcaption></figure>
+
+
+<h3>2.3. モデル訓練</h3>
+
+<h4>2.3.1. 事前訓練</h4>
+
+<p>ベースモデルの訓練には、8台のNVIDIA RTX 4090 GPUとAdamWオプティマイザを使用した。バッチサイズは16、学習率は<code>2e-4</code>に設定した。ベースモデルは、7言語のTTS訓練データを用いて136Kイテレーション訓練した。</p>
+
+<h4>2.3.2. ファインチューニング</h4>
+
+<p>ターゲット話者への少数ショット音声クローニングを実現するため、1台のNVIDIA RTX 4090 GPUを用いて少数ショットデータによるベースモデルのファインチューニングを行った。バッチサイズは16、学習率は<code>2e-4</code>に設定した。50Kイテレーションのファインチューニング後、モデルはクロスリンガルシナリオにおいて9名のターゲット話者の声で音声を合成できるようになった。</p>
+
+<h2>3. 結果</h2>
+
+<p>LIMMITS'24チャレンジの評価指標には、7つのインド言語すべてをカバーする自然性および話者類似度のMOSが含まれる。Track 1およびTrack 2の両方に参加し、両指標のスコアを表1に示す。太字はそのトラックの1位を示している。Track 1では話者類似度で2位、Track 2では話者類似度で1位を獲得し、他チームを大幅に上回った。</p>
+
+<table>
+  <thead>
+    <tr>
+      <th></th>
+      <th colspan="2">自然性 (Naturalness)</th>
+      <th colspan="2">話者類似度 (Speaker similarity)</th>
+    </tr>
+    <tr>
+      <th></th>
+      <th>スコア (avg)</th>
+      <th>スコア (std)</th>
+      <th>スコア (avg)</th>
+      <th>スコア (std)</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Track 1</td>
+      <td>3.04</td>
+      <td>1.15</td>
+      <td>4.02</td>
+      <td>1.178</td>
+    </tr>
+    <tr>
+      <td>Track 2</td>
+      <td>3.12</td>
+      <td>1.09</td>
+      <td><strong>4.17</strong></td>
+      <td>1.1184</td>
+    </tr>
+  </tbody>
+  <caption>表1. LIMMITS'24チャレンジにおけるMOS結果</caption>
+</table>
+
+<h2>4. まとめ</h2>
+
+<p>LIMMITS Challenge 2024向けの本音声合成システムは、Track 1およびTrack 2の両方で優れたパフォーマンスを発揮し、それぞれ4.02および4.17という高い話者類似度スコアを達成した。多言語IDとBERTモデルで強化されたVITS2アーキテクチャの使用は、堅牢な音声クローニング機能を備えたマルチスピーカー多言語インドTTSを効果的に支援した。</p>
+
+<h2>5. 参考文献</h2>
+
+<ol class="references">
+  <li id="ref1">Abhayjeet Singh, Amala Nagiredd, Deekshitha G, Jesuraja Bandekar, Roopa R, Sandhya Badiger, Sathvik Udupa, Prasanta Kumar Ghosh, Hema A Murthy, Pranaw Kumar, Keiichi Tokuda, Mark Hasegawa-Johnson, and Philipp Olbrich, "LIMMITS'24: Multi-speaker, Multi-lingual Indic TTS with voice cloning," <em>submitted to ICASSP 2024</em>, 2024, https://sites.google.com/view/limmits24/.</li>
+  <li id="ref2">Ruibo Fu, Jianhua Tao, Zhengqi Wen, Jiangyan Yi, and Tao Wang, "Focusing on attention: prosody transfer and adaptative optimization strategy for multi-speaker end-to-end speech synthesis," in <em>ICASSP 2020-2020 IEEE International Conference on Acoustics, Speech and Signal Processing (ICASSP)</em>. IEEE, 2020, pp. 6709–6713.</li>
+  <li id="ref3">Jungil Kong, Jihoon Park, Beomjeong Kim, Jeongmin Kim, Dohee Kong, and Sangjin Kim, "VITS2: Improving Quality and Efficiency of Single-Stage Text-to-Speech with Adversarial Learning and Architecture Design," in <em>Proc. INTERSPEECH 2023</em>, 2023, pp. 4374–4378.</li>
+  <li id="ref4">Sumanth Doddapaneni, Rahul Aralikatte, Gowtham Ramesh, Shreyansh Goyal, Mitesh M. Khapra, Anoop Kunchukuttan, and Pratyush Kumar, "Towards leaving no indic language behind: Building monolingual corpora, benchmark and models for indic languages," <em>ACL</em>, vol. abs/2212.05409, 2023.</li>
+  <li id="ref5">Mathieu Bernard and Hadrien Titeux, "Phonemizer: Text to phones transcription for multiple languages in python," <em>Journal of Open Source Software</em>, vol. 6, no. 68, pp. 3958, 2021.</li>
+</ol>
+  </article>
+</div>
+</body>
+</html>

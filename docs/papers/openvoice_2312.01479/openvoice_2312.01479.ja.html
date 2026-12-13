@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OpenVoice：汎用的な即時音声クローニング</title>
+<script>
+window.MathJax = {
+  tex: {
+    inlineMath: [['$', '$'], ['\\(', '\\)']],
+    displayMath: [['$$', '$$'], ['\\[', '\\]']],
+    processEscapes: true
+  },
+  svg: { fontCache: 'global' }
+};
+</script>
+<script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js" id="MathJax-script" async></script>
+<link rel="stylesheet" href="../paper.css">
+<script src="../paper.js" defer></script>
+</head>
+<body data-paper="openvoice">
+<div class="layout">
+  <aside class="toc-aside" aria-label="目次"></aside>
+  <article class="paper-article">
+<header class="paper-header">
+<h1>OpenVoice：汎用的な即時音声クローニング</h1>
+<p class="paper-en-title">OpenVoice: Versatile Instant Voice Cloning</p>
+<div class="authors">
+  Zengyi Qin<sup>*</sup> — MIT &amp; MyShell.ai<br>
+  Wenliang Zhao — 清華大学<br>
+  <strong>Xumin Yu</strong> — 清華大学　Xin Sun — MyShell.ai
+</div>
+</header>
+
+<details class="toc-mobile"></details>
+
+<div class="abstract-box">
+  <h2>概要 (Abstract)</h2>
+  <p>
+    本論文では OpenVoice を紹介する。これは汎用的な即時音声クローニング手法であり、参照話者の短い音声クリップだけでその声を再現し、複数言語で音声を生成できる。OpenVoice は以下の未解決課題に取り組む上で大きな進歩を示している：
+  </p>
+  <ol>
+    <li><strong>柔軟な音声スタイル制御。</strong>OpenVoice は参照話者のトーンカラー（音色）を再現するだけでなく、感情、アクセント、リズム、ポーズ、イントネーションなど、音声スタイルのきめ細かな制御を可能にする。音声スタイルは参照話者のスタイルから直接コピーされたり制約されたりしない。従来の手法はクローニング後に音声スタイルを柔軟に操作する能力を持っていなかった。</li>
+    <li><strong>ゼロショット多言語音声クローニング。</strong>OpenVoice は大規模話者学習セットに含まれない言語に対してゼロショットの多言語音声クローニングを実現する。従来の手法ではすべての言語について膨大な多話者多言語（MSML）データセット<sup>2</sup>を必要としていたが、OpenVoice はその言語の大規模話者学習データなしに新しい言語へ音声をクローニングできる。</li>
+  </ol>
+  <p>
+    OpenVoice は計算効率も優れており、同等以下の性能しか提供しない商業利用可能な API の数十分の一のコストで動作する。本分野の研究促進のため、ソースコード<sup>3</sup>と学習済みモデルを公開している。デモウェブサイト<sup>4</sup>でも定性的な結果を提供している。OpenVoice は MyShell.ai の音声エンジンとして世界中の 200 万人以上のユーザーに利用されている。
+  </p>
+</div>
+
+<div class="footnote">
+  <sup>*</sup>連絡先メール：qinzy@mit.edu<br>
+  <sup>2</sup>本論文では <strong>MSML データセット</strong>という用語を、複数言語を持ちかつ各言語に多数の話者が存在する音声データセットを指すものとして用いる。これは多言語対応の即時音声クローニングモデルの学習における典型的な要件である。<br>
+  <sup>3</sup><a href="https://github.com/myshell-ai/OpenVoice">https://github.com/myshell-ai/OpenVoice</a><br>
+  <sup>4</sup><a href="https://research.myshell.ai/open-voice">https://research.myshell.ai/open-voice</a>
+</div>
+
+<h2>1 はじめに</h2>
+
+<p>
+テキスト音声合成（TTS）における即時音声クローニング（IVC: Instant Voice Cloning）とは、参照話者の短い音声サンプルが与えられれば、その話者への追加学習なしに任意の話者の声をクローニングできる TTS モデルのことを指す。ゼロショット TTS とも呼ばれる。IVC はユーザーが生成音声を柔軟にカスタマイズすることを可能にし、メディアコンテンツ制作、カスタマイズされたチャットボット、人間とコンピュータや大規模言語モデルとのマルチモーダルなインタラクションなど、多種多様な実世界の応用において大きな価値を持つ。
+</p>
+
+<p>
+IVC に関する先行研究は豊富に存在する。自己回帰的アプローチの例としては VALLE [16] や XTTS [3] がある。これらは参照音声からアコースティックトークンや話者埋め込みを抽出し、自己回帰モデルの条件として使用する。自己回帰モデルはアコースティックトークンを逐次生成し、それらを生の音声波形にデコードする。これらの手法はトーンカラーをクローニングできるが、感情、アクセント、リズム、ポーズ、イントネーションなど他の重要なスタイルパラメータをユーザーが柔軟に操作できる仕組みを持っていない。また、自己回帰モデルは計算コストが比較的高く、推論速度が遅い傾向にある。非自己回帰的アプローチの例としては YourTTS [2] や最近開発された Voicebox [8] があり、推論速度は大幅に向上しているが、トーンカラー以外のスタイルパラメータを柔軟に制御することはいまだできていない。
+</p>
+
+<p>
+既存手法の別の共通の欠点として、多言語対応の音声クローニングを実現するために大規模な MSML データセットを必要とすることが挙げられる。このような組み合わせ的なデータ要件は、新しい言語を追加する柔軟性を制限する可能性がある。さらに、技術大手による音声クローニング研究 [8, 16] のほとんどはクローズドソースであるため、研究コミュニティがその成果を基にして分野を前進させる便利な方法が存在しない。
+</p>
+
+<p>
+本論文では OpenVoice を提案する。これは以下の分野における主要な問題を対象とした柔軟な即時音声クローニング手法である：
+</p>
+
+<ul>
+  <li>トーンカラーのクローニングに加え、感情、アクセント、リズム、ポーズ、イントネーションなど他の重要なスタイルパラメータをどのように柔軟に制御するか？これらの特徴は、入力テキストを単調に読み上げるのではなく、文脈に沿った自然な発話や会話を生成するために重要である。従来手法 [2, 3, 16] は参照話者からの単調なトーンカラーとスタイルしかクローニングできず、スタイルの柔軟な操作を許容しない。</li>
+  <li>ゼロショットの多言語音声クローニングをシンプルな方法で実現するにはどうすればよいか。本研究では先行研究で解決されていない重要なゼロショット能力の 2 つの側面を提起する：
+    <ul>
+      <li>参照話者の言語が MSML データセットに含まれていない場合でも、モデルはその声をクローニングできるか？</li>
+      <li>生成音声の言語が MSML データセットに含まれていない場合でも、モデルは参照音声をクローニングしてその言語で音声を生成できるか？</li>
+    </ul>
+  </li>
+</ul>
+
+<p>
+先行研究 [18, 8] では、参照話者の言語と生成言語の両方が MSML データセットに大量に存在している必要があった。では、どちらも存在しない場合はどうなるか？
+</p>
+
+<ul>
+  <li>品質を落とすことなく超高速なリアルタイム推論をどのように実現するか。これは大規模な商業生産環境において重要である。</li>
+</ul>
+
+<p>
+最初の 2 つの問題に対処するため、OpenVoice は音声の構成要素をできる限り分離するよう設計されている。言語、トーンカラー、その他の重要な音声特徴の生成が互いに独立して行われることで、個々の音声スタイルと言語タイプの柔軟な操作が可能となる。これは MSML 学習セットにおいていかなる音声スタイルのラベル付けも行わずに実現される。本研究のゼロショット多言語タスクは VALLE-X [18] のそれとは異なることを明確にしておきたい。VALLE-X ではすべての言語のデータを MSML 学習セットに含める必要があり、モデルは MSML 学習セット外の未見の言語に汎化できない。一方、OpenVoice は MSML 学習セット外の完全に未見の言語へ汎化するよう設計されている。3 番目の問題は分離構造によってデフォルトで解決されており、モデルサイズと計算量の要件が削減される。すべてを学習する大規模なモデルは不要であり、自己回帰成分や拡散成分を避けることで推論を高速化している。
+</p>
+
+<p>
+今回の公開前の OpenVoice 内部バージョンは、2023 年 5 月から 10 月の間に世界中のユーザーによって数千万回使用された。MyShell.ai の即時音声クローニングバックエンドを支え、このプラットフォームでのユーザー数の数百倍の成長を目の当たりにしてきた。本分野の研究の進歩を促進するため、技術を詳細に解説し、モデルの重みとともにソースコードを公開する。
+</p>
+
+<h2>2 アプローチ</h2>
+
+<p>技術的アプローチは実装が簡単でありながら、驚くほど効果的である。まず OpenVoice の背後にある直感を示し、次にモデル構造と学習について詳述する。</p>
+
+<h3>2.1 直感</h3>
+
+<p>
+<strong>困難な点。</strong>任意の話者のトーンカラーを同時にクローニングし、他のすべてのスタイルの柔軟な制御を可能にし、最小限の労力で新しい言語を追加することは非常に困難であることは明らかである。制御されたパラメータが交差する膨大な量の組み合わせデータセット、1 つの属性のみが異なるデータのペアとその適切なラベル付け、そしてデータセットに適合するための比較的大きな容量のモデルが必要となる。
+</p>
+
+<p>
+<strong>容易な点。</strong>一方、通常の単一話者 TTS では、音声クローニングが不要である限り、他のスタイルパラメータの制御を追加したり、新しい言語を追加したりすることは比較的容易である。例えば、感情とイントネーションにラベル付けされた 10K の短い音声サンプルからなる単一話者データセットを録音するだけで、感情とイントネーションの制御を提供する単一話者 TTS モデルを学習するのに十分である。データセットに別の話者を含めることで、新しい言語やアクセントを追加することも簡単である。
+</p>
+
+<p>
+OpenVoice の背後にある直感は、IVC タスクを個々のサブタスクに分離することにある。各サブタスクは結合されたタスクと比較して達成がはるかに容易である。トーンカラーのクローニングは、残りのすべてのスタイルパラメータと言語の制御から完全に分離されている。本論文ではスタイルパラメータと言語を制御するためにベース話者 TTS モデルを使用し、参照トーンカラーを生成音声に体現させるためにトーンカラー変換器を使用することを提案する。
+</p>
+
+<h3>2.2 モデル構造</h3>
+
+<figure class="svg-guide" data-svg-guide="openvoice-decouple">
+<svg viewBox="0 0 740 232" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="OpenVoice のスタイルと言語・トーンカラーの分離構造">
+  <defs>
+    <marker id="arr-ov" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L9 5L0 9z" fill="var(--muted)"/>
+    </marker>
+  </defs>
+  <rect x="6" y="6" width="728" height="220" rx="10" fill="var(--surface)" stroke="var(--line)" stroke-width="1.2"/>
+  <text x="20" y="27" font-size="12" font-weight="700" fill="var(--fg)">OpenVoice:「話し方・言語」と「声色（トーンカラー）」の分離アーキテクチャ</text>
+
+  <!-- Stage 1: Base Speaker TTS -->
+  <rect x="18" y="46" width="166" height="68" rx="7" fill="var(--svg-blue-bg)" stroke="var(--svg-blue)" stroke-width="1.3"/>
+  <text x="101" y="67" text-anchor="middle" font-size="11" font-weight="700" fill="var(--svg-blue)">① ベース話者 TTS</text>
+  <text x="101" y="85" text-anchor="middle" font-size="10" fill="var(--fg)">テキスト + 感情・抑揚・言語</text>
+  <text x="101" y="101" text-anchor="middle" font-size="9.5" fill="var(--muted)">（VITS / MeloTTS 等）</text>
+
+  <line x1="184" y1="80" x2="218" y2="80" stroke="var(--muted)" stroke-width="1.4" marker-end="url(#arr-ov)"/>
+
+  <rect x="220" y="46" width="128" height="68" rx="7" fill="var(--op)" stroke="var(--rule)"/>
+  <text x="284" y="69" text-anchor="middle" font-size="11" font-weight="700" fill="var(--fg)">ベース音声</text>
+  <text x="284" y="87" text-anchor="middle" font-size="9.5" fill="var(--muted)">望むスタイル・言語だが</text>
+  <text x="284" y="102" text-anchor="middle" font-size="9.5" fill="var(--muted)">声色はベース話者</text>
+
+  <!-- Reference speaker -->
+  <rect x="18" y="138" width="166" height="64" rx="7" fill="var(--svg-orange-bg)" stroke="var(--svg-orange)" stroke-width="1.3"/>
+  <text x="101" y="160" text-anchor="middle" font-size="11" font-weight="700" fill="var(--svg-orange)">参照話者の短い音声</text>
+  <text x="101" y="178" text-anchor="middle" font-size="10" fill="var(--fg)">未知話者・別言語でも可</text>
+  <text x="101" y="193" text-anchor="middle" font-size="9.5" fill="var(--muted)">数秒のサンプルのみ</text>
+
+  <line x1="184" y1="170" x2="218" y2="170" stroke="var(--muted)" stroke-width="1.4" marker-end="url(#arr-ov)"/>
+
+  <rect x="220" y="138" width="128" height="64" rx="7" fill="var(--svg-orange-bg)" stroke="var(--svg-orange)" stroke-width="1.3"/>
+  <text x="284" y="161" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--fg)">トーンカラー抽出器</text>
+  <text x="284" y="179" text-anchor="middle" font-size="9.5" fill="var(--muted)">目標話者の声色ベクトル</text>
+  <text x="284" y="194" text-anchor="middle" font-size="9.5" fill="var(--muted)">g_target を抽出</text>
+
+  <!-- Arrows into Converter -->
+  <line x1="348" y1="80" x2="394" y2="112" stroke="var(--muted)" stroke-width="1.4" marker-end="url(#arr-ov)"/>
+  <line x1="348" y1="170" x2="394" y2="138" stroke="var(--muted)" stroke-width="1.4" marker-end="url(#arr-ov)"/>
+
+  <!-- Stage 2: Converter -->
+  <rect x="396" y="72" width="188" height="106" rx="8" fill="var(--svg-purple-bg)" stroke="var(--svg-purple)" stroke-width="1.4"/>
+  <text x="490" y="95" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--svg-purple)">② トーンカラー変換器</text>
+  <text x="490" y="114" text-anchor="middle" font-size="10" fill="var(--fg)">可逆 Normalizing Flow</text>
+  <text x="490" y="134" text-anchor="middle" font-size="9.5" fill="var(--muted)">1. 元話者の声色 g_src を除去</text>
+  <text x="490" y="150" text-anchor="middle" font-size="9.5" fill="var(--muted)">2. 目標の声色 g_target を注入</text>
+  <text x="490" y="166" text-anchor="middle" font-size="9.5" fill="var(--svg-purple)" font-weight="700">抑揚・言語・間はそのまま保持</text>
+
+  <line x1="584" y1="125" x2="612" y2="125" stroke="var(--muted)" stroke-width="1.4" marker-end="url(#arr-ov)"/>
+
+  <rect x="614" y="88" width="108" height="74" rx="8" fill="var(--svg-green-bg)" stroke="var(--svg-green)" stroke-width="1.4"/>
+  <text x="668" y="114" text-anchor="middle" font-size="11" font-weight="700" fill="var(--svg-green)">出力音声</text>
+  <text x="668" y="132" text-anchor="middle" font-size="9.5" fill="var(--fg)">狙った感情・言語</text>
+  <text x="668" y="148" text-anchor="middle" font-size="9.5" fill="var(--fg)">× 参照話者の声色</text>
+</svg>
+<figcaption><span class="svg-badge">補足図解</span>OpenVoice の 2 段階分離設計。スタイルや多言語制御をベース話者 TTS に任せ、可逆フロー型変換器で声色だけを差し替えることで、学習データにない言語でもゼロショット声質クローンができる。</figcaption>
+</figure>
+
+<p>
+モデル構造を Figure 1 に示す。OpenVoice の 2 つの主要コンポーネントは、ベース話者 TTS モデルとトーンカラー変換器である。ベース話者 TTS モデルは単一話者または多話者モデルであり、スタイルパラメータ（感情、アクセント、リズム、ポーズ、イントネーション等）、アクセント、言語の制御を可能にする。このモデルによって生成された音声はトーンカラー変換器に渡され、ベース話者のトーンカラーを参照話者のそれへと変換する。
+</p>
+
+<figure><img src="_page_1_Figure_0.jpeg" alt="図 1"><figcaption>Figure 1：OpenVoice フレームワークの図解。スタイルと言語を制御するためにベース話者モデルを使用し、参照話者のトーンカラーを音声に体現させるために変換器を使用する。</figcaption></figure>
+
+<p>
+<strong>ベース話者 TTS モデル。</strong>ベース話者 TTS モデルの選択は非常に柔軟である。例えば、VITS [6] モデルは、そのテキストエンコーダーと継続時間予測器にスタイル埋め込みおよび言語埋め込みを受け入れるよう修正できる。InstructTTS [17] のような他の選択肢もスタイルプロンプトを受け入れることができる。感情、ポーズ、アーティキュレーションを指定する音声合成マークアップ言語（SSML）を受け入れる Microsoft TTS のような商業利用可能な（安価な）モデルを使用することも可能である。ベース話者 TTS モデルをスキップして、望む任意のスタイルや言語で自分でテキストを読むこともできる。OpenVoice の実装では、デフォルトで VITS [6] モデルを使用しているが、他の選択肢も完全に実行可能である。ベースモデルの出力を <code>X(L<sup>I</sup>, S<sup>I</sup>, C<sup>I</sup>)</code> と表記し、3 つのパラメータはそれぞれ言語、スタイル、トーンカラーを表す。同様に、参照話者の音声を <code>X(L<sup>O</sup>, S<sup>O</sup>, C<sup>O</sup>)</code> と表記する。
+</p>
+
+<p>
+<strong>トーンカラー変換器。</strong>トーンカラー変換器は、中間に可逆正規化フロー [12] を持つエンコーダー・デコーダー構造である。エンコーダーは 1D 畳み込みニューラルネットワークであり、<code>X(L<sup>I</sup>, S<sup>I</sup>, C<sup>I</sup>)</code> の短時間フーリエ変換スペクトルを入力として受け取る。すべての畳み込みはシングルストライドである。エンコーダーによって出力される特徴マップを <code>Y(L<sup>I</sup>, S<sup>I</sup>, C<sup>I</sup>)</code> と表記する。トーンカラー抽出器は単純な 2D 畳み込みニューラルネットワークであり、入力音声のメルスペクトログラム上で動作し、トーンカラー情報をエンコードする単一の特徴ベクトルを出力する。これを <code>X(L<sup>I</sup>, S<sup>I</sup>, C<sup>I</sup>)</code> に適用してベクトル <code>v(C<sup>I</sup>)</code> を得、次に <code>X(L<sup>O</sup>, S<sup>O</sup>, C<sup>O</sup>)</code> に適用してベクトル <code>v(C<sup>O</sup>)</code> を得る。
+</p>
+
+<p>正規化フロー層は <code>Y(L<sup>I</sup>, S<sup>I</sup>, C<sup>I</sup>)</code> と <code>v(C<sup>I</sup>)</code> を入力として受け取り、トーンカラー情報を排除しつつ残りのすべてのスタイル特性を保持した特徴表現 <code>Z(L<sup>I</sup>, S<sup>I</sup>)</code> を出力する。この特徴表現がどのように学習されるかの詳細は次のセクションで説明する。<code>Z(L<sup>I</sup>, S<sup>I</sup>)</code> は時間次元に沿って国際音声記号（IPA）[1] と整列されている。次に、正規化フロー層を逆方向に適用し、<code>Z(L<sup>I</sup>, S<sup>I</sup>)</code> と <code>v(C<sup>O</sup>)</code> を入力として <code>Y(L<sup>I</sup>, S<sup>I</sup>, C<sup>O</sup>)</code> を出力する。これは参照話者からのトーンカラー <code>C<sup>O</sup></code> が特徴マップに体現される重要なステップである。</p>
+
+<p>その後、<code>Y(L<sup>I</sup>, S<sup>I</sup>, C<sup>O</sup>)</code> は HiFi-GAN [7] によって生の波形 <code>X(L<sup>I</sup>, S<sup>I</sup>, C<sup>O</sup>)</code> にデコードされる。HiFi-GAN はトランスポーズド 1D 畳み込みのスタックを含む。OpenVoice 実装のモデル全体は、自己回帰成分を持たないフィードフォワード構造である。トーンカラー変換器は概念的には音声変換 [14, 11] に類似しているが、その機能、モデル構造の帰納バイアス、学習目的が異なる。トーンカラー変換器のフロー層は構造的にフローベースの TTS 手法 [6, 5] に類似しているが、機能と学習目的が異なる。</p>
+
+<p id="alternative-drawbacks">
+<strong>代替手法とその欠点。</strong><code>Z(L<sub>I</sub>, S<sub>I</sub>)</code> を抽出する代替手法 [4, 9, 14] も存在するが、経験的に本提案手法が最良の音声品質を達成することを確認している。HuBERT [4] を使用して離散または連続的なアコースティックユニット [14] を抽出してトーンカラー情報を排除することも可能だが、このような手法は入力音声から感情やアクセントも排除してしまうことが判明した。入力が未見の言語の場合、このタイプの手法には音素の自然な発音を保持することにも問題がある。情報ボトルネックを慎重に構築して音声内容のみを保持する別のアプローチ [9] も検討したが、この手法ではトーンカラーを完全に排除できないことが観察された。
+</p>
+
+<p><strong>新規性に関する備考。</strong>OpenVoice はモデル構造内のサブモジュールを<em>発明</em>することを意図していない。ベース話者 TTS モデルとトーンカラー変換器はともに既存研究 [5, 6] のモデル構造を借用している。OpenVoice の貢献は、<strong>音声スタイルおよび言語制御をトーンカラークローニングから分離する分離フレームワーク</strong>である。これは非常にシンプルであるが非常に効果的であり、特にスタイルやアクセントを制御したい場合や新しい言語に汎化したい場合に有効である。</p>
+
+<p>XTTS [3] のような結合されたフレームワークで同じ制御を行おうとすると、膨大な量のデータと計算が必要となり、あらゆる言語で流暢に話せるようにすることが比較的難しい。OpenVoice では、単一話者 TTS が流暢に話す限り、クローニングされた音声も流暢になる。音声スタイルと言語の生成をトーンカラーの生成から分離することが OpenVoice の核心的な哲学である。また、トーンカラー変換器でのフロー層の使用に関する洞察と、言語汎化における普遍的な音素システムを選択することの重要性についても実験セクションで示している。</p>
+
+<h3>2.3 学習</h3>
+
+<p>
+ベース話者 TTS モデルを学習するため、2 名の英語話者（アメリカ英語とイギリス英語のアクセント）、1 名の中国語話者、1 名の日本語話者から音声サンプルを収集した。合計 30K 文あり、平均文長は 7 秒である。英語と中国語のデータには感情分類ラベルが付いている。VITS [6] モデルを修正し、感情カテゴリカル埋め込み、言語カテゴリカル埋め込み、話者 ID をテキストエンコーダー、継続時間予測器、フロー層に入力した。学習は VITS [6] の著者が提供する標準的な手順に従う。学習されたモデルは、異なるベース話者を切り替えることでアクセントと言語を変更でき、異なる感情で入力テキストを読み上げることができる。追加の学習データを用いた実験も行い、リズム、ポーズ、イントネーションが感情と全く同じ方法で学習できることを確認した。
+</p>
+
+<p>
+トーンカラー変換器を学習するため、20K 名の個人から 300K 音声サンプルを収集した。約 180K サンプルが英語、60K サンプルが中国語、60K サンプルが日本語である。これを MSML データセットと呼ぶ。トーンカラー変換器の学習目的は 2 つある。第一に、エンコーダー・デコーダーが自然な音声を生成することを要求する。学習中は、エンコーダーの出力を直接デコーダーに入力し、メルスペクトログラム損失と HiFi-GAN [7] 損失を用いて原波形と比較した教師あり学習を行う。これは先行文献 [7, 6] で十分に説明されているためここでは詳述しない。
+</p>
+
+<p>第二に、フロー層が音声特徴からできる限りトーンカラー情報を排除することを要求する。学習中、各音声サンプルに対して、そのテキストを <strong>IPA の音素列</strong> [1] に変換し、各音素を学習可能なベクトル埋め込みで表す。ベクトル埋め込み列をトランスフォーマー [15] エンコーダーに渡し、テキスト内容の特徴表現を生成する。この特徴を <code class="math">L ∈ ℝ^{c×l}</code> と表記し、<code>c</code> は特徴チャネル数、<code>l</code> は入力テキストの音素数である。音声波形はエンコーダーとフロー層によって処理され、特徴表現 <code class="math">Z ∈ ℝ^{c×t}</code> を生成する（<code>t</code> は時間次元に沿った特徴の長さ）。次に、動的時間伸縮（DTW）[13, 10]（代替として単調整列 [5, 6] も使用可能）を用いて <code>L</code> と <code>Z</code> を時間次元に沿って整列させ、<code class="math">L̂ ∈ ℝ^{c×t}</code> を生成し、<code>L̂</code> と <code>Z</code> の KL ダイバージェンスを最小化する。</p>
+
+<p><code>L̂</code> にはトーンカラー情報が含まれていないため、最小化目的はフロー層がその出力 <code>Z</code> からトーンカラー情報を除去するよう促すことになる。フロー層はトーンカラーエンコーダーからのトーンカラー情報に基づいて条件付けられており、これによりフロー層がどの情報を排除する必要があるかをさらに識別しやすくなる。さらに、フロー層に条件付けするためのスタイルや言語情報は提供しないため、フロー層がトーンカラー以外の情報を排除することを防いでいる。フロー層は可逆であるため、新しいトーンカラー情報で条件付けしてその逆処理を実行することで、特徴表現に新しいトーンカラーを戻すことができ、その後に新しいトーンカラーが体現された生の波形にデコードされる。</p>
+
+<h2>3 実験</h2>
+
+<p>音声クローニングの評価は複数の理由から客観的に行うことが困難である。第一に、異なる研究（例えば [8]、[2]）は通常、異なる学習セットとテストセットを持っている。数値比較は本質的に不公平になりうる。平均オピニオンスコア（MOS）などの指標をクラウドソーシングで評価できる場合でも、テストセットの多様性と難易度が結果に大きく影響する。例えば、テストセットの多くのサンプルが人間の音声分布の平均に集中するニューラル音声である場合、ほとんどの手法が良好な音声クローニング結果を達成することが比較的容易になる。</p>
+
+<p>第二に、異なる研究は通常、異なる学習セットを持ち、その規模と多様性が結果に相当な影響を与える。第三に、異なる研究はコア機能に異なる焦点を当てている。OpenVoice は主にトーンカラーのクローニング、スタイルパラメータの柔軟な制御、新しい言語に対して大規模話者データなしに多言語音声クローニングを容易にすることを目的としており、これらは音声クローニングやゼロショット TTS に関する先行研究の目的とは異なる。したがって、既存手法との数値的なスコアの比較よりも、OpenVoice 自体の定性的な性能の分析を主に行い、関連する研究者が自由に評価できるよう音声サンプルを公開している。</p>
+
+<h3>正確なトーンカラーのクローニング</h3>
+
+<p>
+著名人、ゲームキャラクター、匿名の個人から選んだ参照話者のテストセットを構築した。このテストセットは、表現豊かなユニークな声から人間の音声分布における中立的なサンプルまで、広範な音声分布をカバーしている。4 つのベース話者のいずれかと任意の参照話者の組み合わせで、OpenVoice は参照トーンカラーを正確にクローニングし、複数の言語とアクセントで音声を生成できる。定性的な結果はこのウェブサイト<sup>5</sup>で確認できる。
+</p>
+
+<h4>音声スタイルの柔軟な制御</h4>
+
+<p>提案フレームワークが音声スタイルを柔軟に制御できることの前提は、トーンカラー変換器がトーンカラーのみを変更し、他のすべてのスタイルと音声特性を保持できることである。これを確認するため、ベース話者モデルと Microsoft TTS with SSML の両方を使用して、多様なスタイル（感情、アクセント、リズム、ポーズ、イントネーション）を持つ 1K サンプルの音声コーパスをベース音声として生成した。参照トーンカラーへの変換後、すべてのスタイルが適切に保持されていることが観察された。</p>
+
+<p>まれなケースとして、感情がわずかに中立化されることがあるが、この問題を解決する方法として、その特定の文のトーンカラー埋め込みベクトルを、同じベース話者からの異なる感情を持つ複数の文の平均ベクトルで置き換えることが有効であることが判明した。これによりフロー層に感情情報が少なく提供されるため、感情が排除されなくなる。トーンカラー変換器がベース音声からすべてのスタイルを保持できるため、単にベース話者 TTS モデルを操作するだけで音声スタイルの制御が非常に簡単になる。定性的な結果はこのウェブサイト<sup>6</sup>で公開されている。</p>
+
+<h4>容易な多言語音声クローニング</h4>
+
+<p>
+OpenVoice は未見の言語に対して大規模話者データを一切使用せずに、ほぼゼロショットの多言語音声クローニングを実現する。その言語のベース話者は必要だが、既製のモデルとデータセットを使えば最小限の労力で実現できる。本ウェブサイト<sup>7</sup>では、提案手法の多言語音声クローニング能力を示す豊富なサンプルを提供している。多言語能力は 2 つの側面を持つ：
+</p>
+
+<ul>
+  <li>参照話者の言語が MSML データセットに含まれていない場合でも、モデルは参照話者のトーンカラーを正確にクローニングできる。</li>
+  <li>生成音声の言語が MSML データセットに含まれていない場合でも、ベース話者 TTS がその言語をサポートする限り、モデルは参照音声をクローニングしてその言語で話すことができる。</li>
+</ul>
+
+<h4>低コストでの高速推論</h4>
+
+<p>
+OpenVoice は自己回帰成分を持たないフィードフォワード構造であるため、非常に高い推論速度を達成する。実験では、わずかに最適化された OpenVoice のバージョン（ベース話者モデルとトーンカラー変換器を含む）が、単一の A10G GPU で 12× リアルタイム性能を達成することが示された。これは 1 秒の音声を生成するのに 85ms しかかからないことを意味する。詳細な GPU 使用量分析を通じて、上限は約 40× リアルタイムであると推定されるが、この改善は今後の課題として残している。
+</p>
+
+<div class="footnote">
+  <sup>5</sup> <a href="https://research.myshell.ai/open-voice/accurate-tone-color-cloning">https://research.myshell.ai/open-voice/accurate-tone-color-cloning</a><br>
+  <sup>6</sup> <a href="https://research.myshell.ai/open-voice/flexible-voice-style-control">https://research.myshell.ai/open-voice/flexible-voice-style-control</a><br>
+  <sup>7</sup> <a href="https://research.myshell.ai/open-voice/zero-shot-cross-lingual-voice-cloning">https://research.myshell.ai/open-voice/zero-shot-cross-lingual-voice-cloning</a>
+</div>
+
+<h4>IPA の重要性</h4>
+
+<p>
+トーンカラー変換器が多言語音声クローニングを実行するために、音素辞書として IPA を使用することが重要であることが判明した。セクション 2.3 で詳述したように、トーンカラー変換器の学習において、テキストはまず IPA の音素列に変換され、各音素は学習可能なベクトル埋め込みで表される。埋め込み列はトランスフォーマー層でエンコードされ、フロー層の出力に対して損失が計算され、トーンカラー情報の排除を目指す。IPA 自体は多言語統一音素辞書であり、フロー層が言語中立的な表現を生成することを可能にする。未見の言語の音声をトーンカラー変換器に入力しても、音声をスムーズに処理できる。他の種類の音素辞書でも実験を行ったが、結果として得られたトーンカラー変換器は未見の言語の一部の音素を誤発音する傾向があった。入力音声が正確であっても、出力音声に問題があり非ネイティブに聞こえる可能性が高い。
+</p>
+
+<h2>4 考察</h2>
+
+<p>
+OpenVoice は顕著な即時音声クローニング能力を示しており、音声スタイルと言語の面で従来の手法よりも柔軟である。このアプローチの背後にある直感は、参照話者のトーンカラーをクローニングする能力をモデルに求めない限り、ベース話者 TTS モデルを音声スタイルと言語を制御するために学習させることが比較的容易であるということである。そこで、トーンカラーのクローニングを残りの音声スタイルと言語から分離することを提案した。これが OpenVoice の基本設計原則であると考えている。将来の研究を促進するため、ソースコードとモデルの重みを公開する。
+</p>
+
+<h2>References</h2>
+
+<div class="references">
+<ol>
+  <li id="ref1">I. P. Association. <em>Handbook of the International Phonetic Association: A guide to the use of the International Phonetic Alphabet</em>. Cambridge University Press, 1999.</li>
+  <li id="ref2">E. Casanova, J. Weber, C. D. Shulby, A. C. Junior, E. Gölge, and M. A. Ponti. Yourtts: Towards zero-shot multi-speaker tts and zero-shot voice conversion for everyone. In <em>International Conference on Machine Learning</em>, pages 2709–2720. PMLR, 2022.</li>
+  <li id="ref3">CoquiAI. Xtts taking text-to-speech to the next level. <em>Technical Blog</em>, 2023.</li>
+  <li id="ref4">W.-N. Hsu, B. Bolte, Y.-H. H. Tsai, K. Lakhotia, R. Salakhutdinov, and A. Mohamed. Hubert: Self-supervised speech representation learning by masked prediction of hidden units. <em>IEEE/ACM Transactions on Audio, Speech, and Language Processing</em>, 29:3451–3460, 2021.</li>
+  <li id="ref5">J. Kim, S. Kim, J. Kong, and S. Yoon. Glow-tts: A generative flow for text-to-speech via monotonic alignment search. <em>Advances in Neural Information Processing Systems</em>, 33:8067–8077, 2020.</li>
+  <li id="ref6">J. Kim, J. Kong, and J. Son. Conditional variational autoencoder with adversarial learning for end-to-end text-to-speech. In <em>International Conference on Machine Learning</em>, pages 5530–5540. PMLR, 2021.</li>
+  <li id="ref7">J. Kong, J. Kim, and J. Bae. Hifi-gan: Generative adversarial networks for efficient and high fidelity speech synthesis. <em>Advances in Neural Information Processing Systems</em>, 33:17022–17033, 2020.</li>
+  <li id="ref8">M. Le, A. Vyas, B. Shi, B. Karrer, L. Sari, R. Moritz, M. Williamson, V. Manohar, Y. Adi, J. Mahadeokar, et al. Voicebox: Text-guided multilingual universal speech generation at scale. arXiv preprint arXiv:2306.15687, 2023.</li>
+  <li id="ref9">J. Li, W. Tu, and L. Xiao. Freevc: Towards high-quality text-free one-shot voice conversion. In <em>ICASSP 2023-2023 IEEE International Conference on Acoustics, Speech and Signal Processing (ICASSP)</em>, pages 1–5. IEEE, 2023.</li>
+  <li id="ref10">M. Müller. Dynamic time warping. <em>Information retrieval for music and motion</em>, pages 69–84.</li>
+  <li id="ref11">A. Polyak, Y. Adi, J. Copet, E. Kharitonov, K. Lakhotia, W.-N. Hsu, A. Mohamed, and E. Dupoux. Speech resynthesis from discrete disentangled self-supervised representations. <em>arXiv preprint arXiv:2104.00355</em>, 2021.</li>
+  <li id="ref12">D. Rezende and S. Mohamed. Variational inference with normalizing flows. In <em>International conference on machine learning</em>, pages 1530–1538. PMLR, 2015.</li>
+  <li id="ref13">P. Senin. Dynamic time warping algorithm review. <em>Information and Computer Science Department University of Hawaii at Manoa Honolulu, USA</em>, 855(1-23):40, 2008.</li>
+  <li id="ref14">B. van Niekerk, M.-A. Carbonneau, J. Zaïdi, M. Baas, H. Seuté, and H. Kamper. A comparison of discrete and soft speech units for improved voice conversion. In <em>ICASSP 2022-2022 IEEE International Conference on Acoustics, Speech and Signal Processing (ICASSP)</em>, pages 6562–6566. IEEE, 2022.</li>
+  <li id="ref15">A. Vaswani, N. Shazeer, N. Parmar, J. Uszkoreit, L. Jones, A. N. Gomez, Ł. Kaiser, and I. Polosukhin. Attention is all you need. <em>Advances in neural information processing systems</em>, 30, 2017.</li>
+  <li id="ref16">C. Wang, S. Chen, Y. Wu, Z. Zhang, L. Zhou, S. Liu, Z. Chen, Y. Liu, H. Wang, J. Li, et al. Neural codec language models are zero-shot text to speech synthesizers. <em>arXiv preprint arXiv:2301.02111</em>, 2023.</li>
+  <li id="ref17">D. Yang, S. Liu, R. Huang, G. Lei, C. Weng, H. Meng, and D. Yu. Instructtts: Modelling expressive tts in discrete latent space with natural language style prompt. <em>arXiv preprint arXiv:2301.13662</em>, 2023.</li>
+  <li id="ref18">Z. Zhang, L. Zhou, C. Wang, S. Chen, Y. Wu, S. Liu, Z. Chen, Y. Liu, H. Wang, J. Li, et al. Speak foreign languages with your own voice: Cross-lingual neural codec language modeling. <em>arXiv preprint arXiv:2303.03926</em>, 2023.</li>
+</ol>
+</div>
+  </article>
+</div>
+</body>
+</html>

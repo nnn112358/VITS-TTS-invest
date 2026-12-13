@@ -1,0 +1,569 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>VITS 系 TTS モデル系譜 — PyTorch 実装の調査</title>
+<style>
+/* 共通デザインシステム（yolo*_viz.html と同じトークン） */
+*, *::before, *::after { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; }
+.bh {
+  --bg: #fff; --surface: #fff; --fg: #0b0b0b; --muted: #737373; --line: #e5e5e5; --op: #f5f5f5; --rule: #cfcfcf;
+  --line-soft: #f0f0f0; --pane-head: #fafafa; --accent: #ffc83d; --accent-soft: #fff3c4; --accent-ink: #8a5a00;
+  --hot: #ececec;
+  --sans: system-ui, -apple-system, "Segoe UI", Inter, "Hiragino Sans", "Noto Sans JP", sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  --conv: #4c8a34; --conv-soft: #dcefd3; --attention: #7c4dba; --attention-soft: #ece4f7;
+  --ff: #2f7fb5; --ff-soft: #d3eaf7; --router: #d0661f; --router-soft: #fbe2d2;
+  --output: #23877b; --output-soft: #d4efe9; --structure: #7a7a7a; --structure-soft: #ececec;
+  color: var(--fg); background: var(--bg); font: 14px/1.5 var(--sans);
+  position: fixed; inset: 0; display: flex; flex-direction: column;
+}
+@media (prefers-color-scheme: dark) {
+  .bh {
+    --bg: #0b0b0b; --surface: #0b0b0b; --fg: #f5f5f5; --muted: #a3a3a3; --line: #262626; --op: #171717; --rule: #3d3d3d;
+    --line-soft: #1c1c1c; --pane-head: #111; --accent-soft: #3a2e0a; --accent-ink: #ffd666; --hot: #262626;
+    --conv: #86c96b; --conv-soft: #182e12; --attention: #b896e8; --attention-soft: #2c2140;
+    --ff: #6fb6e6; --ff-soft: #10283a; --router: #f08a4a; --router-soft: #3b2214;
+    --output: #5cc6b6; --output-soft: #0f2e2a; --structure: #a3a3a3; --structure-soft: #1f1f1f;
+  }
+}
+
+/* ---------- 分割ペイン ---------- */
+.split { flex: 1; min-width: 0; min-height: 0; display: flex; }
+.split.column { flex-direction: column; }
+.part { min-width: 0; min-height: 0; display: flex; flex-direction: column; overflow: hidden; position: relative; }
+.divider { flex: none; width: 1px; background: var(--rule); cursor: col-resize; touch-action: none; position: relative; z-index: 5; }
+.divider::after { content: ""; position: absolute; inset: 0 -4px; }
+.split.column > .divider { height: 1px; width: auto; cursor: row-resize; }
+.split.column > .divider::after { inset: -4px 0; }
+.divider:hover, .divider.dragging { background: var(--accent-ink); }
+.tabs, .peek { display: none; }
+
+/* ---------- バー・コントロール ---------- */
+.diag-top, .val-bar { flex: none; display: flex; align-items: center; flex-wrap: wrap; gap: 5px 6px; padding: 6px 10px; background: var(--pane-head); border-bottom: 1px solid var(--line); z-index: 6; }
+.title-pill { font: 700 12px var(--sans); padding: 2px 10px; border-radius: 999px; background: var(--fg); color: var(--bg); white-space: nowrap; }
+.lbl { font-size: 11px; font-weight: 600; color: var(--muted); }
+.pill-btn { font: 500 11px var(--sans); color: var(--fg); background: var(--surface); border: 1px solid var(--line); border-radius: 999px; padding: 2px 9px; height: 22px; cursor: pointer; }
+.pill-btn:hover { background: var(--op); border-color: var(--rule); }
+.pill-btn.active, .pill-btn.active:hover { background: var(--fg); color: var(--bg); border-color: var(--fg); font-weight: 600; }
+.pill-link { display: inline-flex; align-items: center; gap: 3px; font: 600 11px var(--sans); color: var(--accent-ink); background: var(--accent-soft); border: 1px solid color-mix(in srgb, var(--accent-ink) 38%, transparent); border-radius: 999px; padding: 0 10px; height: 22px; text-decoration: none; white-space: nowrap; }
+.pill-link:hover { background: var(--accent); color: #1a1200; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 999px; overflow: hidden; background: var(--surface); }
+.seg button { font: 500 11px var(--sans); color: var(--muted); background: transparent; border: 0; padding: 2px 9px; height: 22px; cursor: pointer; white-space: nowrap; }
+.seg button + button { border-left: 1px solid var(--line); }
+.seg button.active { background: var(--fg); color: var(--bg); font-weight: 600; }
+.spec-pill { flex: 0 1 auto; min-width: 0; font: 600 10.5px var(--mono); color: var(--muted); background: var(--surface); border: 1px solid var(--line); border-radius: 999px; padding: 2px 9px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 6px; padding: 5px 10px; border-bottom: 1px solid var(--line); background: var(--pane-head); flex: none; }
+.lv-chip { display: inline-flex; align-items: center; gap: 4px; font: 500 10.5px var(--sans); padding: 1px 7px; border-radius: 5px; border: 1px solid color-mix(in srgb, var(--fam) 55%, var(--line)); background: var(--fam-soft); color: var(--fg); }
+.lv-chip i { width: 8px; height: 8px; border-radius: 2px; background: var(--fam); }
+.lv-key { display: inline-flex; align-items: center; gap: 4px; font: 10.5px var(--sans); color: var(--muted); }
+.lv-key svg { overflow: visible; }
+
+/* ---------- SVG 系譜図 ---------- */
+.canvas { flex: 1; min-height: 0; overflow: auto; scrollbar-gutter: stable; padding: 8px 8px 14px; outline: none; }
+.canvas > svg { display: block; margin: 0 auto; max-width: 100%; height: auto; }
+svg.dg { font-family: var(--sans); user-select: none; -webkit-user-select: none; overflow: visible; }
+.fam-conv { --fam: var(--conv); --fam-soft: var(--conv-soft); }
+.fam-attention { --fam: var(--attention); --fam-soft: var(--attention-soft); }
+.fam-ff { --fam: var(--ff); --fam-soft: var(--ff-soft); }
+.fam-router { --fam: var(--router); --fam-soft: var(--router-soft); }
+.fam-structure { --fam: var(--structure); --fam-soft: var(--structure-soft); }
+.dg .edge { fill: none; stroke: var(--muted); stroke-width: 1.35px; transition: opacity .15s; }
+.dg .edge.idea { stroke-dasharray: 5 3.5; }
+.dg .edge.lit { stroke: var(--accent-ink); stroke-width: 2.4px; }
+.dg .arrow { fill: var(--muted); }
+.dg .arrow-lit { fill: var(--accent-ink); }
+.dg .elabel { font: 600 9px var(--mono); fill: var(--muted); paint-order: stroke; stroke: var(--bg); stroke-width: 5px; stroke-linejoin: round; pointer-events: none; }
+.dg .elabel.lit { fill: var(--accent-ink); }
+.dg .band { fill: color-mix(in srgb, var(--bf) 7%, transparent); stroke: color-mix(in srgb, var(--bf) 45%, transparent); stroke-width: 1.5px; } .dg .band.vits { --bf: #4a8b2f; } .dg .band.vits2 { --bf: #2b78ad; }
+.dg .band-t { font: 700 15px var(--sans); fill: var(--fg); } .dg .band-s { font: 10.5px var(--sans); fill: var(--muted); }
+.dg .node { cursor: pointer; transition: opacity .15s; }
+.dg .node .face { fill: var(--fam-soft); stroke: var(--fam); stroke-width: 1.35px; }
+.dg .node:not(.lit):hover .face { fill: color-mix(in srgb, var(--fam-soft) 42%, var(--hot)); }
+.dg .node.lit .face { fill: var(--accent-soft); stroke: var(--fg); stroke-width: 2.4px; }
+.dg .node.kin .face { stroke-width: 2.2px; }
+.dg .label { font: 700 12.5px var(--sans); fill: var(--fg); }
+.dg .sub-l { font: 9.5px var(--mono); fill: var(--muted); }
+.dg .task { font: 700 8.5px var(--mono); }
+.dg .task-bg { fill: var(--fam); }
+.dg .task-t { fill: var(--bg); }
+.dg .paper-dot { stroke: var(--fam); stroke-width: 1.3px; }
+.dg .paper-dot.yes { fill: var(--fam); }
+.dg .paper-dot.no { fill: var(--surface); }
+.dg .dim { opacity: .22; }
+.dg .go rect { fill: var(--surface); stroke: var(--fam); stroke-width: 1.35px; }
+.dg .go text { font: 700 10px var(--sans); fill: var(--fam); }
+.dg .go:hover rect, .dg .go:focus-visible rect { fill: var(--fam); }
+.dg .go:hover text, .dg .go:focus-visible text { fill: var(--bg); }
+.dg .go:focus { outline: none; }
+.dg .paper-go rect { fill: var(--accent-soft); stroke: var(--accent-ink); stroke-width: 1.35px; }
+.dg .paper-go text { font: 700 10px var(--sans); fill: var(--accent-ink); }
+.dg .paper-go:hover rect, .dg .paper-go:focus-visible rect { fill: var(--accent-ink); }
+.dg .paper-go:hover text, .dg .paper-go:focus-visible text { fill: var(--bg); }
+.dg .paper-go:focus { outline: none; }
+
+/* ---------- 右上: コードペイン ---------- */
+.code-head { flex: none; display: flex; align-items: center; gap: 6px; padding: 5px 10px; background: var(--pane-head); border-bottom: 1px solid var(--line); font: 600 10.5px var(--mono); color: var(--muted); white-space: nowrap; overflow: hidden; }
+.code-head b { color: var(--fg); }
+.code { flex: 1; min-height: 0; overflow: auto; background: var(--surface); }
+.code pre { margin: 0; padding: 6px 0; font: 11.5px/1.55 var(--mono); min-width: max-content; }
+.code pre > div { white-space: pre; padding-right: 16px; border-left: 3px solid transparent; display: flex; }
+.code .no { width: 3.6em; padding-right: 10px; text-align: right; color: var(--muted); user-select: none; background: inherit; flex: none; position: sticky; left: 0; }
+.code pre > div.head { background: color-mix(in srgb, var(--accent-soft) 55%, var(--surface)); border-left-color: var(--accent-ink); }
+.code pre > div:hover { background: var(--hot); }
+.code .c { color: var(--muted); font-style: italic; }
+.code .k { color: var(--accent-ink); }
+.code .f { color: var(--ff); font-weight: 600; }
+.code .s { color: var(--output); }
+
+/* ---------- 右下: 詳細・一覧 ---------- */
+.values { display: flex; flex-direction: column; flex: 1; min-height: 0; font-size: 12px; }
+.val-body { flex: 1; min-height: 0; overflow: auto; padding: 10px 12px 14px; }
+.detail { display: flex; flex-direction: column; gap: 9px; max-width: 860px; }
+.hdr { display: flex; align-items: center; flex-wrap: wrap; gap: 5px 8px; }
+.hdr h2 { margin: 0; font: 700 17px var(--sans); }
+.badge { font: 600 11px var(--sans); padding: 1px 8px; border-radius: 999px; background: var(--fam-soft); color: var(--fam); border: 1px solid color-mix(in srgb, var(--fam) 40%, transparent); }
+.page-link { margin-left: auto; font: 600 12px var(--sans); padding: 4px 12px; border-radius: 999px; background: var(--fg); color: var(--bg); text-decoration: none; white-space: nowrap; }
+.page-link:hover { opacity: .85; }
+.tbl .page-cell { display: block; white-space: nowrap; margin-top: 3px; }
+.spec { font: 600 10.5px var(--mono); padding: 1px 7px; border-radius: 4px; background: var(--op); border: 1px solid var(--line); }
+.desc { font-size: 12.5px; line-height: 1.7; margin: 0; max-width: 72ch; }
+.desc code, .note code { font: 11px var(--mono); background: var(--op); padding: 0 3px; border-radius: 3px; }
+.note { font-size: 11.5px; line-height: 1.6; border-left: 3px solid var(--accent); padding: 3px 9px; background: color-mix(in srgb, var(--accent-soft) 40%, transparent); max-width: 72ch; }
+.sec { font: 700 10.5px var(--mono); color: var(--muted); letter-spacing: .02em; margin-top: 3px; }
+.kv { border-collapse: collapse; font-size: 12px; width: 100%; max-width: 720px; }
+.kv th { text-align: left; font: 600 11px var(--sans); color: var(--muted); padding: 5px 10px 5px 0; vertical-align: top; white-space: nowrap; width: 9.5em; border-top: 1px solid var(--line); }
+.kv td { padding: 5px 0; border-top: 1px solid var(--line); vertical-align: top; line-height: 1.6; }
+.kv a, .tbl a { color: var(--ff); text-decoration: none; font-family: var(--mono); font-size: 11.5px; }
+.kv a:hover, .tbl a:hover { text-decoration: underline; }
+.tag { font: 600 9.5px var(--sans); padding: 0 5px; border-radius: 3px; margin-left: 5px; background: var(--op); border: 1px solid var(--line); color: var(--muted); vertical-align: 1px; }
+.tag.official { background: var(--conv-soft); color: var(--conv); border-color: color-mix(in srgb, var(--conv) 40%, transparent); }
+.tag.arch { background: var(--router-soft); color: var(--router); border-color: color-mix(in srgb, var(--router) 40%, transparent); }
+.chips { display: flex; flex-wrap: wrap; gap: 5px; }
+.mchip { display: inline-flex; align-items: center; gap: 5px; font: 600 11px var(--sans); padding: 2px 8px; border-radius: 6px; border: 1px solid color-mix(in srgb, var(--fam) 50%, var(--line)); background: var(--fam-soft); color: var(--fg); cursor: pointer; }
+.mchip:hover { filter: brightness(.95); }
+.mchip small { font: 500 9.5px var(--mono); color: var(--muted); }
+.comp { display: flex; flex-wrap: wrap; gap: 4px; }
+.comp span { font: 10.5px var(--mono); padding: 1px 6px; border-radius: 4px; background: var(--op); border: 1px solid var(--line); }
+.tbl { border-collapse: collapse; font-size: 11.5px; width: 100%; min-width: 760px; }
+.tbl th { position: sticky; top: -10px; background: var(--pane-head); text-align: left; font: 700 10.5px var(--sans); color: var(--muted); padding: 6px 8px; border-bottom: 1px solid var(--rule); white-space: nowrap; }
+.tbl td { padding: 6px 8px; border-bottom: 1px solid var(--line); vertical-align: top; line-height: 1.55; }
+.tbl tr { cursor: pointer; }
+.tbl tbody tr:hover td { background: var(--hot); }
+.tbl tr.active td { background: color-mix(in srgb, var(--accent-soft) 60%, var(--surface)); }
+.tbl .nm { font-weight: 700; white-space: nowrap; display: flex; align-items: center; gap: 6px; }
+.tbl .dot { width: 9px; height: 9px; border-radius: 2px; background: var(--fam); flex: none; }
+.tbl .repo { display: block; white-space: nowrap; }
+.calc-strip { flex: none; font: 11px/1.45 var(--mono); padding: 6px 12px; background: var(--pane-head); border-top: 1px solid var(--line); min-height: 29px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.calc-strip .m { color: var(--muted); }
+.calc-strip b { color: var(--accent-ink); }
+/* 実装調査ページ追加分 */
+.snip-tabs { flex: none; display: flex; flex-wrap: wrap; gap: 4px; padding: 5px 10px; background: var(--pane-head); border-bottom: 1px solid var(--line); }
+.snip-tabs button { font: 600 10.5px var(--sans); color: var(--muted); background: var(--surface); border: 1px solid var(--line); border-radius: 999px; padding: 1px 9px; height: 21px; cursor: pointer; white-space: nowrap; }
+.snip-tabs button:hover { border-color: var(--rule); color: var(--fg); }
+.snip-tabs button.active { background: var(--fg); color: var(--bg); border-color: var(--fg); }
+.code-head a { color: var(--ff); text-decoration: none; overflow: hidden; text-overflow: ellipsis; }
+.code-head a:hover { text-decoration: underline; }
+.code pre > div.seg-h { background: var(--op); color: var(--muted); font-weight: 600; border-left-color: var(--rule); position: sticky; top: 0; z-index: 1; }
+.code pre > div.seg-h a { color: var(--ff); text-decoration: none; }
+.code pre > div.seg-h a:hover { text-decoration: underline; }
+.code pre > div.gap { color: var(--muted); }
+.find { margin: 0; padding-left: 1.3em; font-size: 12px; line-height: 1.65; max-width: 80ch; }
+.find li { margin: 2px 0; }
+.find code, .tbl code { font: 10.5px var(--mono); background: var(--op); padding: 0 3px; border-radius: 3px; }
+.impl { border-collapse: collapse; font-size: 11.5px; width: 100%; max-width: 820px; }
+.impl th { text-align: left; font: 600 10.5px var(--sans); color: var(--muted); padding: 4px 8px 4px 0; border-bottom: 1px solid var(--rule); white-space: nowrap; }
+.impl td { padding: 4px 8px 4px 0; border-bottom: 1px solid var(--line); vertical-align: top; font-family: var(--mono); font-size: 11px; }
+.impl a { color: var(--ff); text-decoration: none; }
+.lic { font: 600 10px var(--sans); padding: 0 6px; border-radius: 3px; border: 1px solid var(--line); background: var(--op); white-space: nowrap; }
+.lic.permissive { background: var(--conv-soft); color: var(--conv); border-color: color-mix(in srgb, var(--conv) 40%, transparent); }
+.lic.copyleft { background: var(--router-soft); color: var(--router); border-color: color-mix(in srgb, var(--router) 40%, transparent); }
+.lic.custom { background: var(--attention-soft); color: var(--attention); border-color: color-mix(in srgb, var(--attention) 40%, transparent); }
+.paper-btn { display: inline-flex; align-items: center; gap: 3px; font: 600 10.5px var(--sans) !important; padding: 1px 8px; border-radius: 999px; background: var(--accent-soft); color: var(--accent-ink) !important; border: 1px solid color-mix(in srgb, var(--accent-ink) 35%, transparent); text-decoration: none !important; white-space: nowrap; vertical-align: 1px; }
+.paper-btn:hover { filter: brightness(.95); }
+.paper-item { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin: 2px 0; }
+.paper-sub { font: 500 11px var(--sans); color: var(--muted); }
+
+/* ---------- スマホ: 系譜・説明・コードを 1 画面ずつ、下のタブで切り替える（条件は JS の MQ と同じ） ---------- */
+@media (max-width: 820px), (max-width: 1000px) and (max-height: 520px) {
+  html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+  button, a, .node { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+  #split { display: block; position: relative; }
+  #pane-right, #right-split { display: contents; }
+  .divider, .calc-strip, .val-bar .lbl, .spec-pill { display: none; }
+  #pane-left, #pane-code, #pane-values { position: absolute; inset: 0; visibility: hidden; }
+  .bh[data-tab="dia"] #pane-left, .bh[data-tab="detail"] #pane-values, .bh[data-tab="code"] #pane-code { visibility: visible; }
+  .diag-top, .val-bar, .legend, .snip-tabs, .code-head { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding: 7px 12px; gap: 8px; }
+  .diag-top > *, .legend > *, .snip-tabs > *, .code-head > * { flex: none; }
+  .diag-top::-webkit-scrollbar, .legend::-webkit-scrollbar, .snip-tabs::-webkit-scrollbar, .code-head::-webkit-scrollbar { display: none; }
+  .title-pill { font-size: 13.5px; padding: 5px 12px; }
+  .pill-btn, .pill-link, .snip-tabs button { font-size: 13px; height: 34px; padding: 0 13px; }
+  .lv-chip, .lv-key { font-size: 12px; white-space: nowrap; } .code-head { font-size: 12px; }
+  .val-bar .seg { flex: 1; } .val-bar .seg button { flex: 1; font-size: 13px; height: 34px; padding: 0 4px; }
+  .canvas { padding: 8px 6px 16px; overscroll-behavior: contain; scrollbar-gutter: auto; }
+  .canvas > svg { width: 100%; max-width: 560px; }
+  .dg .label { font-size: 11.5px; } .dg .band-s { font-size: 11px; } .dg .go text, .dg .paper-go text { font-size: 10.5px; } .dg .elabel { font-size: 9.5px; }
+
+  .peek { display: flex; flex-direction: column; gap: 8px; flex: none; padding: 10px 14px 11px; border-top: 1px solid var(--rule); background: var(--surface); box-shadow: 0 -3px 14px rgb(0 0 0 / .08); z-index: 6; }
+  .peek b { font-size: 15px; }
+  .peek p { margin: 3px 0 0; font-size: 13.5px; line-height: 1.6; }
+  .peek .act { display: flex; gap: 8px; }
+  .peek .act > * { flex: 1; height: 40px; border-radius: 9px; border: 1px solid var(--rule); background: var(--surface); color: var(--fg); font: 600 13.5px/38px var(--sans); padding: 0 12px; text-align: center; text-decoration: none; cursor: pointer; white-space: nowrap; }
+  .peek .act a { background: var(--accent-soft); border-color: var(--accent); }
+  .tabs { display: flex; flex: none; border-top: 1px solid var(--rule); background: var(--pane-head); padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); z-index: 8; }
+  .tabs button { flex: 1; height: 50px; border: 0; border-top: 3px solid transparent; background: none; color: var(--muted); font: 600 14px var(--sans); cursor: pointer; }
+  .tabs button.active { color: var(--fg); border-top-color: var(--accent); background: var(--surface); }
+
+  .val-body { padding: 14px 16px 24px; overscroll-behavior: contain; overflow-x: hidden; overflow-wrap: anywhere; }
+  .detail { gap: 12px; } .hdr h2 { font-size: 20px; } .badge, .spec { font-size: 12px; }
+  .page-link { margin: 4px 0; width: 100%; text-align: center; font-size: 14.5px; padding: 10px; }
+  .desc { font-size: 15px; line-height: 1.8; } .find { font-size: 14px; line-height: 1.75; } .find li { margin: 7px 0; } .find code, .desc code { font-size: 12.5px; }
+  .sec { font-size: 13px; margin-top: 10px; } .comp span { font-size: 12px; padding: 3px 8px; }
+  .chips { gap: 8px; } .mchip { font-size: 13.5px; padding: 8px 11px; flex-wrap: wrap; text-align: left; } .mchip small { font-size: 11.5px; }
+  .kv, .kv tbody, .kv tr, .kv th, .kv td { display: block; width: auto; }
+  .kv th { font-size: 12.5px; padding: 9px 0 1px; } .kv td { font-size: 14px; padding: 0 0 9px; border-top: 0; } .kv a, .tbl a, .impl a { font-size: 13px; }
+  /* 表は 1 行を 1 枚のカードにする */
+  .tbl, .impl { min-width: 0 !important; display: block; } .tbl thead, .impl .h { display: none; }
+  .tbl tbody, .tbl tr, .tbl td, .impl tbody, .impl tr, .impl td { display: block; width: auto; }
+  .tbl tr, .impl tr { border: 1px solid var(--line); border-radius: 10px; padding: 8px 13px; margin-bottom: 10px; } .tbl tr.active { border-color: var(--accent); background: var(--accent-soft); }
+  .tbl td, .impl td { border: 0; padding: 4px 0; font-size: 13.5px; } .tbl tr.active td, .tbl tbody tr:hover td { background: none; }
+  .tbl td[data-l]::before, .impl td[data-l]::before { content: attr(data-l); display: block; font: 600 11.5px var(--sans); color: var(--muted); }
+  .tbl .nm { font-size: 16px; } .tbl .repo { white-space: normal; } .tbl .page-cell { font-size: 14px; padding: 5px 0; } .lic, .tag { font-size: 11px; }
+  .code { overscroll-behavior: contain; } .code pre { font-size: 12px; line-height: 1.7; }
+}
+@media (max-width: 1000px) and (max-height: 520px) {  /* 横向き */
+  .legend { display: none; } .tabs button { height: 38px; }
+  .peek { flex-direction: row; align-items: center; padding: 6px 14px; } .peek > div:first-child { flex: 1; min-width: 0; } .peek p { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .peek .act { flex: none; } .peek .act > * { height: 36px; line-height: 34px; }
+}
+</style>
+</head><body>
+<div class="bh" id="app" data-tab="dia">
+  <div class="split" id="split">
+    <div class="part" id="pane-left" style="flex: .52 1 0">
+      <div class="diag-top">
+        <span class="title-pill">VITS 系 TTS 系譜</span>
+        <button type="button" class="pill-btn" id="paper-btn" title="論文がある（または元論文がある）モデルだけを強調">論文ありを強調</button>
+        <button type="button" class="pill-btn active" id="elabel-btn" title="矢印のラベル（何が変わったか）の表示切替">差分ラベル</button>
+        <a class="pill-link" id="papers-list-link" href="papers.html" title="関連論文の日本語訳リストページを開く">論文リスト →</a>
+        <span class="spec-pill" id="spec-pill"></span>
+      </div>
+      <div class="legend" id="legend"></div>
+      <div class="canvas" id="canvas" tabindex="0" aria-label="系譜図（↑↓キーでモデル切替）"></div>
+      <div class="peek" id="peek"></div>
+    </div>
+    <div class="divider" id="divider" role="separator" aria-orientation="vertical" tabindex="0"></div>
+    <div class="part" id="pane-right" style="flex: .48 1 0">
+      <div class="split column" id="right-split">
+        <div class="part" id="pane-code" style="flex: .42 1 0">
+          <div class="code-head" id="code-head"></div>
+          <div class="snip-tabs" id="snip-tabs" role="tablist"></div>
+          <div class="code"><pre id="code-pre"></pre></div>
+        </div>
+        <div class="divider" id="h-divider" role="separator" aria-orientation="horizontal" tabindex="0"></div>
+        <div class="part" id="pane-values" style="flex: .58 1 0">
+          <div class="values">
+            <div class="val-bar">
+              <span class="seg" role="tablist">
+                <button type="button" id="mode-sel" class="active" role="tab">選択したモデル</button>
+                <button type="button" id="mode-all" role="tab">全モデル一覧</button>
+                <button type="button" id="mode-cmp" role="tab">実装比較</button>
+                <button type="button" id="mode-papers" role="tab">関連論文</button>
+              </span>
+              <span class="lbl" style="margin-left:auto">↑↓: モデル ／ ←→: コード抜粋</span>
+            </div>
+            <div class="val-body" id="val-body"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="calc-strip" id="calc-strip"></div>
+  <nav class="tabs" id="tabs" aria-label="表示の切り替え"><button type="button" data-tab="dia">系譜</button><button type="button" data-tab="detail">説明</button><button type="button" data-tab="code">コード</button></nav>
+</div>
+
+
+<script>
+/* データは tools/build_viz.py が repos/ から生成して埋め込む */
+const DATA = /*__DATA__*/null;
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+
+const FAMS = {
+  attention: "原点・論文あり", ff: "BERT 統合系", conv: "軽量・ローカル推論",
+  structure: "外部アイデア（非 VITS）",
+};
+const GROUPS = [["vits", "VITS 系", "VITS をもとに、軽く速くした系統", 2], ["vits2", "VITS2 系", "VITS2 をもとに、BERT で読み方を良くした系統", 2]];  // id, 見出し, 説明, 枠に入れる段の数
+const CMP_COLS = ["学習フレームワーク", "テキスト側の条件", "Flow", "継続長・整列", "Decoder", "推論・配布"];
+
+const MODELS = DATA.models, REPOS = DATA.repos, PAPERS = DATA.papers || {};
+const BY_ID = Object.fromEntries(MODELS.map(m => [m.id, m]));
+const CHILDREN = {};
+MODELS.forEach(m => m.parents.forEach(([p, lab, kind]) => (CHILDREN[p] ||= []).push([m.id, lab, kind])));
+
+const S = { sel: "vits", snip: 0, paper: false, elabel: true, mode: "sel" };
+
+function ancestors(id, acc = new Set()) { BY_ID[id].parents.forEach(([p]) => { if (!acc.has(p)) { acc.add(p); ancestors(p, acc); } }); return acc; }
+function descendants(id, acc = new Set()) { (CHILDREN[id] || []).forEach(([c]) => { if (!acc.has(c)) { acc.add(c); descendants(c, acc); } }); return acc; }
+function mainPath(id) {
+  const path = [id]; let cur = BY_ID[id];
+  while (cur) { const p = cur.parents.find(x => x[2] === "solid") || cur.parents[0]; if (!p) break; path.unshift(p[0]); cur = BY_ID[p[0]]; }
+  return path;
+}
+const ghUrl = (dir, path, a, b) => {
+  const r = REPOS[dir]; const [file] = path.split("#");
+  return `https://github.com/${r.repo}/blob/${r.sha}/${file}` + (path.includes("#") || !a ? "" : `#L${a}-L${b}`);
+};
+const licClass = l => /MIT|Apache/.test(l) ? "permissive" : /GPL/.test(l) ? "copyleft" : "custom";
+
+/* ================= 系譜図 ================= */
+const MQ = matchMedia("(max-width: 820px), (max-width: 1000px) and (max-height: 520px)");  // スマホ用の組み方にする条件
+let NW, NH, CG, RH, PX, HD, GAP, GW;
+/** 上が VITS 系、下が VITS2 系。それぞれの中では、派生したモデルを右へ並べる */
+const sizes = () => { [NW, NH, CG, RH, PX, HD, GAP] = MQ.matches ? [106, 50, 21, 112, 7, 62, 34] : [168, 62, 124, 132, 14, 60, 50]; GW = 3 * NW + 2 * (CG + PX); };
+const boxH = n => HD + (n - 1) * RH + NH + (MQ.matches ? 32 : 24);
+const groupAt = k => k * (boxH(GROUPS[0][3]) + GAP);
+const at = m => [PX + m.col * (NW + CG), groupAt(GROUPS.findIndex(x => x[0] === m.grp)) + HD + m.row * RH];
+
+function renderDiagram() {
+  sizes(); const mob = MQ.matches;
+  const W = GW, H = groupAt(1) + boxH(GROUPS[1][3]) + 4;
+  const anc = ancestors(S.sel), des = descendants(S.sel);
+  const dimNode = m => S.paper && !m.paper;
+  let s = `<svg class="dg" xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">
+  <defs>
+    <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="arrow" d="M0 0L10 5L0 10z"/></marker>
+    <marker id="ah-lit" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="4.5" markerHeight="4.5" orient="auto-start-reverse"><path class="arrow-lit" d="M0 0L10 5L0 10z"/></marker>
+  </defs>`;
+  GROUPS.forEach(([id, t, sub, n], k) => {
+    const y = groupAt(k), x0 = PX + NW / 2 + 16;  // 見出しは、VITS から VITS2 へ下りる線の右に置く
+    s += `<rect class="band ${id}" x=".75" y="${y + .75}" width="${GW - 1.5}" height="${boxH(n) - 1.5}" rx="10"/><text class="band-t" x="${x0}" y="${y + 23}">${t}</text><text class="band-s" x="${x0}" y="${y + 39}">${sub}</text>`;
+  });
+  const labels = [];
+  MODELS.forEach(m => m.parents.forEach(([pid, lab, kind]) => {
+    const p = BY_ID[pid];
+    const [px, py] = at(p), [mx, my] = at(m), down = p.grp !== m.grp;  // down: 上の枠から下の枠への線
+    const [x1, y1, x2, y2] = down ? [px + NW / 2, py + NH, mx + NW / 2, my - 2] : [px + NW, py + NH / 2, mx - 2, my + NH / 2], dx = (x2 - x1) / 2;
+    const d = down ? `M${x1} ${y1}V${y2}` : `M${x1} ${y1} C${x1 + dx} ${y1} ${x2 - dx} ${y2} ${x2} ${y2}`;
+    const lit = ((m.id === S.sel || anc.has(m.id)) && (pid === S.sel || anc.has(pid))) || ((pid === S.sel || des.has(pid)) && des.has(m.id));
+    const dim = dimNode(m) || dimNode(p);
+    s += `<path class="edge${kind === "idea" ? " idea" : ""}${lit ? " lit" : ""}${dim ? " dim" : ""}" d="${d}" marker-end="url(#${lit ? "ah-lit" : "ah"})"/>`;
+    if (S.elabel) {
+      const cls = `elabel${lit ? " lit" : ""}${dim ? " dim" : ""}`, k = m.parents.findIndex(x => x[0] === pid);
+      const [x, y, a] = down ? [x1 + 8, groupAt(1) - GAP / 2 + 3, "start"] : mob ? [mx + 2, my - 7 - (m.parents.length - 1 - k) * 13, "start"] : [(x1 + x2) / 2, (y1 + y2) / 2 + 3, "middle"];  // スマホは横のすき間が狭いので、派生した側の箱の上に書く
+      labels.push(`<text class="${cls}" x="${mob && !down ? Math.min(x, W - 4 - [...lab].reduce((n, c) => n + (c.charCodeAt(0) > 0x2fff ? 9.7 : 5.8), 0)) : x}" y="${y}" text-anchor="${a}">${esc(lab)}</text>`);
+    }
+  }));
+  s += labels.join("");
+  MODELS.forEach(m => {
+    const [x, y] = at(m);
+    const cls = ["node", "fam-" + m.fam];
+    if (m.id === S.sel) cls.push("lit"); else if (anc.has(m.id) || des.has(m.id)) cls.push("kin");
+    if (dimNode(m)) cls.push("dim");
+    const owner = REPOS[m.repos[0][0]].repo, tw = m.task.length * 6 + 10;
+    const ownPaper = m.paperId && PAPERS[m.paperId] && PAPERS[m.paperId].html ? PAPERS[m.paperId] : null;
+    const paperPill = ownPaper ? `<a class="paper-go" href="${ownPaper.html}" target="_blank" rel="noopener" aria-label="${esc(m.name)} の論文（日本語訳）を開く"><title>${esc(ownPaper.jaTitle)}</title>${mob ? `<rect x="${x + 2}" y="${y + NH - 3}" width="44" height="24" rx="12"/><text x="${x + 24}" y="${y + NH + 12.5}"` : `<rect x="${x + 6}" y="${y + NH - 5}" width="68" height="18" rx="9"/><text x="${x + 40}" y="${y + NH + 7.5}"`} text-anchor="middle">${mob ? "論文" : "論文(和訳)"}</text></a>` : "";
+    const pagePill = m.page ? `<a class="go" href="${m.page}" aria-label="${esc(m.name)} の構成ページを開く"><title>${esc(m.name)} の構成ページを開く</title>${mob ? (ownPaper ? `<rect x="${x + 49}" y="${y + NH - 3}" width="55" height="24" rx="12"/><text x="${x + 76.5}" y="${y + NH + 12.5}"` : `<rect x="${x + 14}" y="${y + NH - 3}" width="78" height="25" rx="12.5"/><text x="${x + 53}" y="${y + NH + 13.5}"`) : `<rect x="${x + NW - 66}" y="${y + NH - 5}" width="60" height="18" rx="9"/><text x="${x + NW - 36}" y="${y + NH + 7.5}"`} text-anchor="middle">${mob && ownPaper ? "構成" : "構成を見る"}</text></a>` : "";
+    s += `<g class="${cls.join(" ")}" data-id="${m.id}" role="button" aria-label="${esc(m.name)}">
+      <rect class="face" x="${x}" y="${y}" width="${NW}" height="${NH}" rx="8"/>
+      ${mob ? "" : `<rect class="task-bg" x="${x + NW - tw - 8}" y="${y + 8}" width="${tw}" height="13" rx="3"/>
+      <text class="task task-t" x="${x + NW - tw / 2 - 8}" y="${y + 17.5}" text-anchor="middle">${m.task}</text>`}
+      <text class="label" x="${x + (mob ? 7 : 11)}" y="${y + 20}">${esc(m.name)}</text>
+      <circle class="paper-dot ${m.paper ? "yes" : "no"}" cx="${x + (mob ? 11 : 15)}" cy="${y + 36}" r="3.6"/>
+      <text class="sub-l" x="${x + (mob ? 18 : 24)}" y="${y + 39}">${esc(mob ? m.nodeSub.replace(/^論文なし · /, "") : m.nodeSub)}</text>
+      ${mob ? "" : `<text class="sub-l" x="${x + 11}" y="${y + 53}">${esc(owner.length > 26 ? owner.slice(0, 25) + "…" : owner)}</text>`}
+      ${paperPill}${pagePill}
+    </g>`;
+  });
+  $("canvas").innerHTML = s + `</svg>`;
+  $("canvas").querySelectorAll(".node").forEach(g => g.addEventListener("click", e => { if (!e.target.closest("a")) select(g.dataset.id); }));
+}
+
+function renderLegend() {
+  $("legend").innerHTML = Object.entries(FAMS).map(([f, t]) => `<span class="lv-chip fam-${f}"><i></i>${esc(t)}</span>`).join("") +
+    `<span class="lv-key"><svg width="22" height="6"><path d="M0 3H22" stroke="currentColor" stroke-width="1.4"/></svg>派生</span>` +
+    `<span class="lv-key"><svg width="22" height="6"><path d="M0 3H22" stroke="currentColor" stroke-width="1.4" stroke-dasharray="4 3"/></svg>アイデアを取り入れた</span>` +
+    `<span class="lv-key"><svg width="8" height="8"><circle cx="4" cy="4" r="3.4" fill="currentColor"/></svg>論文あり（元論文含む）</span>`;
+}
+
+/* ================= コードペイン（実ファイルの抜粋） ================= */
+const PY_KW = /\b(class|def|return|if|else|elif|for|in|with|break|continue|not|and|or|is|None|True|False|self|import|from|as|try|except|raise|assert|lambda|yield)\b/g;
+function hl(line, isPy) {
+  if (!isPy) return esc(line);
+  // 文字列外の # 以降をコメントとして扱う
+  let inS = null, h = -1;
+  for (let i = 0; i < line.length; i++) {
+    const c = line[i];
+    if (inS) { if (c === "\\") i++; else if (c === inS) inS = null; }
+    else if (c === '"' || c === "'") inS = c;
+    else if (c === "#") { h = i; break; }
+  }
+  const code = h < 0 ? line : line.slice(0, h), cm = h < 0 ? "" : line.slice(h);
+  const parts = code.split(/("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*')/);
+  const body = parts.map((p, i) => i % 2 ? `<span class="s">${esc(p)}</span>` :
+    esc(p).replace(PY_KW, `<span class="k">$1</span>`)
+      .replace(/\b((?:torch|F|nn|math|commons|monotonic_align|np|attentions|modules)\.[\w.]+)/g, `<span class="f">$1</span>`)).join("");
+  return body + (cm ? `<span class="c">${esc(cm)}</span>` : "");
+}
+function renderCode() {
+  const m = BY_ID[S.sel], sn = m.snippets[S.snip];
+  $("snip-tabs").innerHTML = m.snippets.map((x, i) => `<button type="button" role="tab" data-snip="${i}" class="${i === S.snip ? "active" : ""}">${esc(x.title)}</button>`).join("");
+  const dirs = [...new Set(sn.segs.map(g => g.dir))];
+  $("code-head").innerHTML = `<b>${esc(m.name)}</b><span>— ${esc(sn.title)}</span><span style="margin-left:auto">${dirs.map(d => `${esc(REPOS[d].repo)}@${REPOS[d].sha.slice(0, 7)}`).join(" · ")}</span>`;
+  let out = "";
+  sn.segs.forEach((g, gi) => {
+    const isPy = /\.py$|#cell/.test(g.path);
+    const label = g.path.includes("#cell") ? g.path.replace("#cell", " · cell ") : `${g.path}:${g.a}-${g.b}`;
+    out += `<div class="seg-h"><span class="no">${gi ? "⋮" : ""}</span><span><a href="${ghUrl(g.dir, g.path, g.a, g.b)}" target="_blank" rel="noopener">${esc(REPOS[g.dir].repo)}/${esc(label)}</a></span></div>`;
+    const hs = new Set(g.hl);
+    g.lines.forEach((l, i) => {
+      out += `<div class="${hs.has(i) ? "head" : ""}"><span class="no">${g.a + i}</span><span>${hl(l, isPy) || " "}</span></div>`;
+    });
+  });
+  $("code-pre").innerHTML = out;
+  $("code-pre").parentElement.scrollTop = 0;
+}
+
+/* ================= 詳細・一覧・比較 ================= */
+const repoTag = t => !t ? "" : `<span class="tag ${t === "公式" ? "official" : t === "アーカイブ済" ? "arch" : ""}">${esc(t)}</span>`;
+const repoLink = ([d, t]) => `<a href="https://github.com/${REPOS[d].repo}" target="_blank" rel="noopener">${esc(REPOS[d].repo)}</a>${repoTag(t)}`;
+const mchip = (id, small) => { const m = BY_ID[id]; return `<button type="button" class="mchip fam-${m.fam}" data-go="${id}">${esc(m.name)}${small ? `<small>${esc(small)}</small>` : ""}</button>`; };
+
+const pageCell = m => m.page ? `<a class="page-cell" href="${m.page}">構成を見る →</a>` : "";
+
+function renderDetail() {
+  const m = BY_ID[S.sel];
+  const parents = m.parents.length ? m.parents.map(([p, lab, k]) => mchip(p, (k === "idea" ? "点線: " : "") + lab)).join("") : `<span class="lbl">なし（起点）</span>`;
+  const kids = CHILDREN[m.id] || [];
+  const children = kids.length ? kids.map(([c, lab, k]) => mchip(c, (k === "idea" ? "点線: " : "") + lab)).join("") : `<span class="lbl">なし</span>`;
+  const ownPaper = m.paperId && PAPERS[m.paperId] && PAPERS[m.paperId].html ? PAPERS[m.paperId] : null;
+  const ownLocal = ownPaper ? ` <a class="paper-btn" href="${ownPaper.html}" target="_blank" rel="noopener">日本語訳 (HTML) →</a>` : "";
+  const paper = m.paperLink ? `${esc(m.paperTxt)}${ownLocal}<br><a href="${m.paperLink[1]}" target="_blank" rel="noopener">${esc(m.paperLink[0])}</a>` : esc(m.paperTxt);
+  const relList = (m.relatedPapers || []).filter(([pid]) => PAPERS[pid]).map(([pid, rel]) => {
+    const p = PAPERS[pid];
+    return `<div class="paper-item"><b>${esc(p.name)}</b><span class="tag">${esc(rel)}</span>${p.html ? `<a class="paper-btn" href="${p.html}" target="_blank" rel="noopener">日本語訳 (HTML) →</a>` : ""}<a href="${p.arxiv}" target="_blank" rel="noopener">arXiv${p.html ? "" : "（英語）"}</a></div>`;
+  }).join("");
+  const impl = m.repos.map(([d, t]) => { const r = REPOS[d]; return `<tr>
+      <td><a href="https://github.com/${r.repo}/tree/${r.sha}" target="_blank" rel="noopener">${esc(r.repo)}</a>${repoTag(t)}</td>
+      <td data-l="ブランチ">${esc(r.branch)}</td><td data-l="コミット">${r.sha.slice(0, 7)} (${r.date})</td>
+      <td data-l="ライセンス"><span class="lic ${licClass(r.license)}">${esc(r.license)}</span></td><td data-l="ローカル">repos/${esc(d)}</td></tr>`; }).join("");
+  $("val-body").innerHTML = `<div class="detail fam-${m.fam}">
+    <div class="hdr"><h2>${esc(m.name)}</h2><span class="badge">${esc(FAMS[m.fam])}</span><span class="spec">${m.task} · 音声合成</span>${m.page ? `<a class="page-link" href="${m.page}">構成を層ごとに見る →</a>` : ""}</div>
+    <p class="desc">${m.desc}</p>
+    <table class="kv">
+      <tr><th>タスク</th><td>${m.task}</td></tr>
+      <tr><th>論文の有無・出典</th><td>${paper}</td></tr>
+      ${relList ? `<tr><th>関連論文</th><td>${relList}</td></tr>` : ""}
+      <tr><th>代表的な GitHub</th><td>${m.repos.map(repoLink).join("<br>")}</td></tr>
+      <tr><th>系譜・主な特徴</th><td>${esc(m.lineage)}</td></tr>
+    </table>
+    <div class="sec">調査した実装</div>
+    <table class="impl"><tr class="h"><th>リポジトリ</th><th>ブランチ</th><th>コミット</th><th>ライセンス</th><th>ローカル</th></tr>${impl}</table>
+    <div class="sec">コードから分かったこと</div>
+    <ul class="find">${m.findings.map(f => `<li>${f}</li>`).join("")}</ul>
+    <div class="sec">主な構成要素</div><div class="comp">${m.comps.map(c => `<span>${esc(c)}</span>`).join("")}</div>
+    <div class="sec">親（どこから来たか）</div><div class="chips">${parents}</div>
+    <div class="sec">子（どこへ続くか）</div><div class="chips">${children}</div>
+  </div>`;
+}
+function renderTable() {
+  const rows = MODELS.map(m => {
+    const ownPaper = m.paperId && PAPERS[m.paperId] && PAPERS[m.paperId].html ? PAPERS[m.paperId] : null;
+    const pCell = m.paperLink
+      ? `<a href="${m.paperLink[1]}" target="_blank" rel="noopener">${esc(m.paperTxt)}</a>` + (ownPaper ? `<br><a class="paper-btn" href="${ownPaper.html}" target="_blank" rel="noopener">日本語訳 →</a>` : "")
+      : esc(m.paperTxt);
+    return `<tr class="fam-${m.fam}${m.id === S.sel ? " active" : ""}" data-go="${m.id}">
+    <td><span class="nm"><i class="dot"></i>${esc(m.name)}</span>${pageCell(m)}</td><td data-l="タスク">${m.task}</td>
+    <td data-l="論文の有無・出典">${pCell}</td>
+    <td data-l="代表的な GitHub">${m.repos.map(r => `<span class="repo">${repoLink(r)}</span>`).join("")}</td>
+    <td data-l="系譜・主な特徴">${esc(m.lineage)}</td></tr>`;
+  }).join("");
+  $("val-body").innerHTML = `<table class="tbl"><thead><tr><th>モデル / システム</th><th>タスク</th><th>論文の有無・出典</th><th>代表的な GitHub (PyTorch 実装)</th><th>系譜・主な特徴</th></tr></thead><tbody>${rows}</tbody></table>`;
+}
+function renderCompare() {
+  const rows = MODELS.map(m => `<tr class="fam-${m.fam}${m.id === S.sel ? " active" : ""}" data-go="${m.id}">
+    <td><span class="nm"><i class="dot"></i>${esc(m.name)}</span>${pageCell(m)}</td>
+    <td data-l="ライセンス">${[...new Set(m.repos.map(([d]) => REPOS[d].license))].map(l => `<span class="lic ${licClass(l)}">${esc(l)}</span>`).join(" ")}</td>
+    ${m.cmp.map((c, i) => `<td data-l="${CMP_COLS[i]}">${esc(c)}</td>`).join("")}</tr>`).join("");
+  $("val-body").innerHTML = `<table class="tbl" style="min-width:1100px"><thead><tr><th>モデル</th><th>ライセンス</th>${CMP_COLS.map(c => `<th>${c}</th>`).join("")}</tr></thead><tbody>${rows}</tbody></table>`;
+}
+function renderPapers() {
+  const list = Object.values(PAPERS);
+  const rows = list.map(p => `<tr>
+    <td><b>${esc(p.name)}</b><br><span class="paper-sub">${esc(p.venue)}</span></td>
+    <td data-l="系譜上の位置">${esc(p.role)}</td>
+    <td data-l="論文タイトル・リンク"><div>${esc(p.jaTitle || p.title)}</div><div class="paper-item" style="margin-top:4px">${p.html ? `<a class="paper-btn" href="${p.html}" target="_blank" rel="noopener">日本語訳 (HTML) →</a>` : ""}<a href="${p.arxiv}" target="_blank" rel="noopener">arXiv${p.html ? "" : "（英語）"}</a></div></td>
+    <td data-l="関連モデル"><div class="chips">${p.models.filter(id => BY_ID[id]).map(id => mchip(id)).join("")}</div></td>
+  </tr>`).join("");
+  $("val-body").innerHTML = `<div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;flex-wrap:wrap"><span class="lbl">全 ${list.length} 本（うち CC ライセンス ${list.filter(p => p.html).length} 本は日本語訳収録）</span><a class="paper-btn" href="papers.html">論文リストページを開く →</a></div><table class="tbl"><thead><tr><th>論文</th><th>系譜上の位置</th><th>タイトル・リンク</th><th>関連モデル</th></tr></thead><tbody>${rows}</tbody></table>`;
+}
+const renderValues = () => ({ sel: renderDetail, all: renderTable, cmp: renderCompare, papers: renderPapers })[S.mode]();
+
+function renderStrip() {
+  const m = BY_ID[S.sel];
+  const path = mainPath(S.sel).map(id => id === S.sel ? `<b>${esc(BY_ID[id].name)}</b>` : esc(BY_ID[id].name)).join(" → ");
+  const extra = m.parents.filter(p => p[2] === "idea").map(p => BY_ID[p[0]].name);
+  $("calc-strip").innerHTML = `<span class="m">系譜:</span> ${path}${extra.length ? ` <span class="m">（点線: ${esc(extra.join(", "))}）</span>` : ""} <span class="m">｜ <a href="licenses/README.md" target="_blank" rel="noopener" style="color:var(--ff);text-decoration:none">Third-Party Licenses</a></span>`;
+  const nRepo = Object.keys(REPOS).length, nLines = MODELS.reduce((a, x) => a + x.snippets.reduce((b, sn) => b + sn.segs.reduce((c, g) => c + g.lines.length, 0), 0), 0);
+  $("spec-pill").textContent = `${MODELS.length} モデル · ${nRepo} リポジトリ · 抜粋 ${nLines} 行`;
+  $("papers-list-link").textContent = `論文リスト (${Object.keys(PAPERS).length}) →`;
+}
+
+function select(id, snip = 0) {
+  S.sel = id; S.snip = snip;
+  history.replaceState(null, "", "#" + id + (snip ? "/" + snip : ""));
+  renderDiagram(); renderCode(); renderValues(); renderStrip(); peek();
+  $("val-body").scrollTop = 0;
+}
+
+/* ---- スマホの下のタブと、選んだモデルの短い説明 ---- */
+function setTab(t) { $("app").dataset.tab = t; document.querySelectorAll("#tabs button").forEach(b => { b.classList.toggle("active", b.dataset.tab === t); b.setAttribute("aria-pressed", b.dataset.tab === t); }); }
+function peek() {
+  const m = BY_ID[S.sel];
+  $("peek").innerHTML = `<div><b>${esc(m.name)}</b><p>${esc(m.lineage)}</p></div><div class="act"><button type="button">説明を読む</button>${m.page ? `<a href="${m.page}">構成を層ごとに見る →</a>` : ""}</div>`;
+}
+$("tabs").addEventListener("click", e => { const b = e.target.closest("button"); if (b) setTab(b.dataset.tab); });
+$("peek").addEventListener("click", e => { if (e.target.closest("button")) { setMode("sel"); setTab("detail"); } });
+MQ.addEventListener("change", () => renderDiagram());
+
+/* ================= 操作 ================= */
+function bindDivider(div, a, b, minPx = 80) {
+  div.addEventListener("pointerdown", e => {
+    e.preventDefault(); div.setPointerCapture(e.pointerId); div.classList.add("dragging");
+    const pa = $(a), pb = $(b), ra = pa.getBoundingClientRect(), rb = pb.getBoundingClientRect();
+    const col = getComputedStyle(div.parentElement).flexDirection === "column";
+    const total = col ? ra.height + rb.height : ra.width + rb.width, start = col ? e.clientY : e.clientX, a0 = col ? ra.height : ra.width;
+    const move = ev => { const v = Math.max(minPx, Math.min(total - minPx, a0 + (col ? ev.clientY : ev.clientX) - start)) / total; pa.style.flex = `${v} 1 0`; pb.style.flex = `${1 - v} 1 0`; };
+    const up = () => { div.classList.remove("dragging"); div.removeEventListener("pointermove", move); div.removeEventListener("pointerup", up); };
+    div.addEventListener("pointermove", move); div.addEventListener("pointerup", up);
+  });
+}
+bindDivider($("divider"), "pane-left", "pane-right");
+bindDivider($("h-divider"), "pane-code", "pane-values");
+
+$("paper-btn").addEventListener("click", () => { S.paper = !S.paper; $("paper-btn").classList.toggle("active", S.paper); renderDiagram(); });
+$("elabel-btn").addEventListener("click", () => { S.elabel = !S.elabel; $("elabel-btn").classList.toggle("active", S.elabel); renderDiagram(); });
+const setMode = mode => { S.mode = mode; ["sel", "all", "cmp", "papers"].forEach(k => $("mode-" + k).classList.toggle("active", k === mode)); renderValues(); };
+["sel", "all", "cmp", "papers"].forEach(k => $("mode-" + k).addEventListener("click", () => setMode(k)));
+$("snip-tabs").addEventListener("click", e => { const b = e.target.closest("[data-snip]"); if (b) select(S.sel, +b.dataset.snip); });
+$("val-body").addEventListener("click", e => { if (e.target.closest("a")) return; const t = e.target.closest("[data-go]"); if (t) { if (MQ.matches && S.mode !== "sel") setMode("sel"); select(t.dataset.go); } });
+document.addEventListener("keydown", e => {
+  if (e.target.closest("input, select, textarea")) return;
+  const m = BY_ID[S.sel];
+  if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+    e.preventDefault(); select(S.sel, (S.snip + (e.key === "ArrowRight" ? 1 : -1) + m.snippets.length) % m.snippets.length); return;
+  }
+  if (!["ArrowUp", "ArrowDown"].includes(e.key)) return;
+  const order = [...MODELS].sort((a, b) => (a.grp > b.grp) - (a.grp < b.grp) || a.col - b.col || a.row - b.row);
+  const i = order.findIndex(x => x.id === S.sel);
+  e.preventDefault(); select(order[(i + (e.key === "ArrowDown" ? 1 : -1) + order.length) % order.length].id);
+});
+
+renderLegend(); setTab("dia");
+{
+  const mode = new URLSearchParams(location.search).get("mode");
+  if (["all", "cmp", "papers"].includes(mode)) { S.mode = mode; ["sel", "all", "cmp", "papers"].forEach(k => $("mode-" + k).classList.toggle("active", k === mode)); }
+  const [id, sn] = location.hash.slice(1).split("/");
+  BY_ID[id] ? select(id, Math.min(+sn || 0, BY_ID[id].snippets.length - 1)) : select(S.sel);
+}
+</script>
+</body></html>

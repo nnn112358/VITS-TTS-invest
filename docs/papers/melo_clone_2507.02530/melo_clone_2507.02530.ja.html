@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>多言語翻訳と声の複製のためのオープンソースシステム</title>
+<script>
+window.MathJax = {
+  tex: {
+    inlineMath: [['$', '$'], ['\\(', '\\)']],
+    displayMath: [['$$', '$$'], ['\\[', '\\]']],
+    processEscapes: true
+  },
+  svg: { fontCache: 'global' }
+};
+</script>
+<script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js" id="MathJax-script" async></script>
+<link rel="stylesheet" href="../paper.css">
+<script src="../paper.js" defer></script>
+</head>
+<body data-paper="melo_clone">
+<div class="layout">
+  <aside class="toc-aside" aria-label="目次"></aside>
+  <article class="paper-article">
+<header class="paper-header">
+<h1>多言語翻訳と声の複製のためのオープンソースシステム</h1>
+<p class="paper-en-title">Open-Source System for Multilingual Translation and Cloned Speech Synthesis</p>
+<p class="authors">Mateo Cámara, Juan Gutiérrez, María Pilar Daza, José Luis Blanco</p>
+</header>
+
+<details class="toc-mobile"></details>
+
+<div class="abstract-box"><h2>概要</h2>
+<p id="abstract1.1">本稿では多言語翻訳と音声の再生成のために設計したオープンソースシステムを提示し、多様な言語環境におけるコミュニケーションとアクセシビリティの課題に取り組む。本システムは音声認識のための Whisper に、発話区間を特定する音声区間検出（Voice Activity Detection: VAD）を組み合わせ、その後段に大規模言語モデル（Large Language Model: LLM）のパイプラインを置く。多言語用途では、第 1 の LLM が発話をまとまりのある完全な文に分割し、第 2 の LLM がそれを翻訳する。音声の再生成には、声の複製（voice cloning）機能を備えた音声合成（text-to-speech: TTS）モジュールを用いて元の話者の声を再現し、自然さと話者の同一性を保つ。</p>
+<p id="abstract1.2">本システムのオープンソースの構成要素は、ローカルでも API 経由でも動作し、さまざまな用途で費用対効果の高い導入を可能にする。用途としては、Zoom セッションでのリアルタイム多言語翻訳、公共放送向けの音声の再生成、個人の端末を通じた Bluetooth 対応の多言語再生などがある。話者の声を保つことにより、本システムは音声を翻訳する場合でも再生成する場合でも、継ぎ目のない没入感のある体験を保証する。</p>
+<p id="abstract1.3">このオープンソースプロジェクトは、イノベーションとアクセシビリティを促進するためにコミュニティと共有されている。遅延と単語の正確さを含むシステム性能の詳細な分析を示し、実世界の多言語の場面において、包摂的で適応性の高いコミュニケーション手段を実現できる可能性を実証する。</p>
+</div>
+<p id="p2.1"><strong>キーワード: <em>同時音声言語翻訳（Simultaneous Spoken Language Translation）、声の複製（Voice Cloning）、機械翻訳（Machine Translation）、speech-to-speech</strong></em></p>
+<section id="S1"><h2>1 はじめに</h2>
+<p id="S1.p1.1">世界規模の協働と移動が人間の交流を再定義しつつある時代において、言語の壁を越えてリアルタイムに意思疎通する能力は、未来の構想から技術上の必須要件へと変わった。従来の翻訳パイプラインは、人手による逐次的な介入や、互いに連携しない自動化ツールに依存している。そのため、国際会議から緊急対応の現場に至るまで、遅延の管理と自然さへの対処が決定的に重要となる動的な環境には適していない [<a href="#bib.bibx26">26</a>]。人工知能（AI）を用いた音声翻訳システムは、このギャップを埋めるものと期待されている。しかし、その実用は、正確さ、計算効率、話者の同一性の保持という、互いに競合する優先事項によって依然として制約されている [<a href="#bib.bibx12">12</a>, <a href="#bib.bibx5">5</a>]。ニューラルアーキテクチャにおける近年の飛躍的な進展が進歩を加速させてきた一方で、この分野は依然として、エンドツーエンド方式とカスケード方式という 2 つの競合するパラダイムに分かれており、それぞれに性能、適応性、拡張性の面で異なるトレードオフがある [<a href="#bib.bibx1">1</a>]。</p>
+<p id="S1.p2.1">エンドツーエンドの音声翻訳システムは、原言語の音声を目的言語のテキストまたは音声に直接写像する。書き起こしと翻訳のタスクを同時に最適化することで誤りの伝播を最小化できる可能性があるため、注目を集めてきた。先駆的な研究 [<a href="#bib.bibx7">7</a>, <a href="#bib.bibx13">13</a>, <a href="#bib.bibx15">15</a>, <a href="#bib.bibx16">16</a>] は、ニューラルネットワーク上に実装した統一的な枠組みの実現可能性を示した。さらに、Meta の SeamlessM4T [<a href="#bib.bibx5">5</a>] のような近年の画期的成果は、100 を超える言語にわたる多言語翻訳に対応することで、このパラダイムを一段と高めた。SeamlessM4T は、エンドツーエンドアーキテクチャの魅力をよく示す例である。大規模なマルチモーダルコーパスで学習することでモジュール間のボトルネックを取り除き、韻律を保ちながら最先端の BLEU スコア [<a href="#bib.bibx19">19</a>] を達成している。しかし、Bahar ら [<a href="#bib.bibx3">3</a>] が指摘するように、このようなシステムは入力系列全体に依存するため、ストリーミング用途では依然として制約がある。優れた性能の源である、長い意味的文脈を扱う能力そのものが、リアルタイムの場面では遅延の急増を招きやすくしている。さらに、エンドツーエンドモデルは解釈可能性と頑健性に難があり、とりわけ雑音を含む入力やドメインの変化を扱う場合にそれが顕著である。いずれにせよ、SeamlessM4T はまだ一般に公開されておらず、管理されたデモンストレーションの範囲を超えた実世界での適用可能性は、今後十分に評価される必要がある。</p>
+<p id="S1.p3.1">これに対してカスケードシステムは、翻訳を ASR、テキストの整形、機械翻訳（Machine Translation: MT）、TTS という個別の段階にモジュール化し、各サブタスクに最適化された専用モデルを活用する。Iranzo-Sánchez ら [<a href="#bib.bibx12">12</a>] や Arivazhagan ら [<a href="#bib.bibx2">2</a>] が検討したこの分離型アーキテクチャは、豊富に存在する単言語の ASR データセットと MT データセットの恩恵を受け、言語資源の豊富な環境で頑健な性能を発揮する。しかし、カスケード型のパイプラインには、段階間での誤りの蓄積と、連続した音声ストリームにおける分割の難しさに由来する弱点がある [<a href="#bib.bibx9">9</a>, <a href="#bib.bibx17">17</a>]。こうした課題があるにもかかわらず、近年の評価では、標準化されたベンチマークにおいて、特に資源の豊富な言語対で、カスケードシステムがエンドツーエンドモデルに対する性能上の優位を保っていることが確認されている [<a href="#bib.bibx1">1</a>]。Bahar ら [<a href="#bib.bibx4">4</a>] のもののようなハイブリッド型の解決策は、ストリーミング ASR と同時 MT モデルを統合して遅延を軽減する。しかし、プロプライエタリな構成要素に依存しているため再現性が限られ、これが学術目的や低予算での実装にとって重大な障壁となっている。</p>
+<p id="S1.p4.1">本研究では会議向けに設計した、完全にオープンソースでモジュール式のカスケードシステムを提示する。事前学習済みモデルの長所を調和させながら短所を軽減し、入口から出口までの完全な体験を提供することを目的とする。図 <a href="#S1.F1">1</a> に本解決策の模式図を示す。本システムは 4 段階のパイプラインを実装している。エンドツーエンドの枠組みとは異なり、本システムは個別に検証された最先端のオープンソースモジュールのうち最も性能の高いものを統合することで、透明性と適応性を重視する。実装にあたり、次のものを選定した。1) 低遅延の ASR のための Whisper [<a href="#bib.bibx20">20</a>]。2) 文脈バッファとして働く Llama 3 モデル [<a href="#bib.bibx10">10</a>]。文脈上および統語上の手がかりを活用して、誤認識された音素を訂正または置換し、文が翻訳できる状態にあるかどうかを判断する。3) 翻訳を行うように条件付けした第 2 の Llama 3 LLM。4) 話者を模倣するため、声の複製用にオフラインでファインチューニングした MeloTTS [<a href="#bib.bibx27">27</a>]。</p>
+<figure id="S1.F1"><img src="main_diagram.png" alt="図"><figcaption><strong>図 1</strong>: 多言語音声認識（左）、翻訳、合成（右）のための解決策の模式図。</figcaption></figure>
+<p id="S1.p5.1">我々はこの解決策を開発し、一般に利用できるように公開した。<sup><a href="#fn1" id="fnref1">※1</a></sup> 公開内容には、システムと、デモのソフトウェアおよびハードウェア実装の詳細な説明が含まれる。具体的には商用 FM 帯の周波数の端を活用する低電力のアナログ無線送信機を構築し、一般消費者向けの標準的なラジオ機器で容易に受信できるようにした。この設計は利用を容易にし、先進的な技術にあまり慣れていない利用者にも対応する。さらに、本システムをビデオ会議セッションや Bluetooth 対応機器と統合するための明確な手順も提供し、汎用性と使いやすさを高めている。</p>
+<p id="S1.p6.1">我々は遅延（両端間）、ASR の単語誤り率（Word Error Rate: WER）、翻訳品質の BLEU [<a href="#bib.bibx19">19</a>] スコアと COMET [<a href="#bib.bibx21">21</a>] スコアを測定し、この解決策を客観的に検証した。音声合成モジュールについては、1 人の話者と少人数の評価者グループにより、声の複製の構成要素を主観的に評価した。この主観評価は非公式なものであり、言語や語彙の面で網羅的ではないが、本デモンストレーションには十分であると考える。</p>
+<p id="S1.p7.1">本稿の残りの構成は次のとおりである。<a href="#S2">2</a> 節では、システムアーキテクチャと実装の詳細を含む、ソフトウェア開発の側面を述べる。<a href="#S3">3</a> 節ではハードウェア開発、特に使いやすさを考えて設計したアナログ無線の構成を扱う。<a href="#S4">4</a> 節では、システムの信頼性と有効性を確かめるために実施した試験と、得られた検証指標について論じる。最後に、<a href="#S5">5</a> 節で本稿をまとめる。</p>
+</section>
+<section id="S2"><h2>2 ソフトウェアの実装</h2>
+<section id="S2.SS1"><h3>2.1 自動音声認識（ASR）</h3>
+<p id="S2.SS1.p1.1">ASR モジュールは本カスケードシステムの基盤となる層であり、入力音声から適時に書き起こしを提供する。このモジュールには Whisper [<a href="#bib.bibx20">20</a>] を用いる。Whisper は、500 万時間に及ぶ多様なラベル付き音声データで事前学習された、オープンソースの多言語モデルである。訛りや背景雑音に対する頑健性が実証されていること、およびストリーミングとの適合性から、これを選定した。プロプライエタリな代替手段（Google Speech-to-Text、Amazon Transcribe など）とは異なり、Whisper のアーキテクチャと重みは公開されている。具体的には whisper.large-v3.turbo<sup><a href="#fn2" id="fnref2">※2</a></sup>（1,550M パラメータ）を利用する。このモデルは最も一般的な 15 言語の平均で 9.5% の WER を達成する。これは蒸留していない版のモデルよりわずか 1% 高いだけであり、推論は 5.4 倍高速である。</p>
+<p id="S2.SS1.p2.1">従来の ASR システムをリアルタイム用途で使う際の重大な限界は、非音声区間（無音、背景雑音など）の扱いにある。こうした区間は計算資源を浪費し、誤った出力によってさらなる遅延をもたらす。計算のオーバーヘッドと誤作動を最小限に抑えるため、リアルタイム用途に最適化された軽量なオープンソースの音声区間検出器である Silero VAD [<a href="#bib.bibx24">24</a>] を統合した。Silero VAD は CPU 上で実時間の 30 倍の速さで音声を処理し、同モデルの検証データセットで 91% の正解率を達成している。我々はこれを用いて、音声である確率が閾値 0.5 を超えたときにのみ Whisper を起動し、無駄な推論サイクルを減らしている。</p>
+</section>
+<section id="S2.SS2"><h3>2.2 文脈に基づく整形と翻訳のための LLM</h3>
+<p id="S2.SS2.p1.1">言い淀み、断片的なフレーズ、文脈上の曖昧さといった、リアルタイム音声処理に固有の課題に対処するため、2 つの専用 LLM をカスケード接続で配置する。このモジュール式の設計は、遅延と意味的な一貫性の釣り合いをとりながら頑健性を確保する。</p>
+<section id="S2.SS2.SSS1"><h4>2.2.1 文脈を考慮したフレーズの整形</h4>
+<p id="S2.SS2.SSS1.p1.1">第 1 の LLM は言語面の検証役として働き、曖昧さの解消、ASR の誤りの訂正、フレーズが完結しているかどうかの判定を担う。LLama-3 アーキテクチャ [<a href="#bib.bibx25">25</a>] に基づくこのモジュールは意味的な連続性を得るために、バッファに保存した 5 文分の文脈を活用する。これは Whisper の 30 秒の音声文脈を効果的に補完することがわかった。具体的には LLaMA 3.3-70B-Instruct<sup><a href="#fn3" id="fnref3">※3</a></sup> モデルを用いる。このモデルは品質と推論速度の最適なバランスを備え、毎秒 51.14 トークンを達成する。Whisper から書き起こしの新しいチャンクが届くと、この LLM は次の点を考慮するように準備されている。</p>
+<ul><li><p id="S2.I1.i1.p1.1">完結性: チャンクが、文法的および意味的に自己完結した単位を成しているかどうか（句読点や自然な間で終わっているなど）。</p>
+</li>
+<li><p id="S2.I1.i2.p1.1">異常の検出: 統語上および文脈上の手がかりを用いて、余分な要素（フィラー、誤認識された音素など）を特定し、取り除く。</p>
+</li>
+</ul>
+<p id="S2.SS2.SSS1.p3.1">このモジュールは不完全なフレーズを容量 5 チャンクのローリングバッファに保持する。バッファが最大容量に達すると、チャンクは強制的に翻訳モジュールへ送り出される。これは韻律の完璧さよりも低遅延を優先するためである。</p>
+</section>
+<section id="S2.SS2.SSS2"><h4>2.2.2 翻訳</h4>
+<p id="S2.SS2.SSS2.p1.1">第 2 の LLM は翻訳を担当し、検証済みのフレーズを目的言語に変換する。LLaMA 3.3-70B に基づくこの LLM は、もともと高い多言語性能を備え、英語、スペイン語、フランス語、ドイツ語を含む 8 言語に対応する。前段の LLM から渡される完結したフレーズは、意味の完全性を保ちながら 1 つずつ翻訳される。</p>
+<p id="S2.SS2.SSS2.p2.1">別の実装として、これら 2 つの LLM インスタンスを統合することも考えられる。本研究では遅延の増加と引き換えに簡潔さをとり、こうした検討は行わず、今後の課題とした。</p>
+</section>
+</section>
+<section id="S2.SS3"><h3>2.3 声の複製を伴う音声合成</h3>
+<p id="S2.SS3.p1.1">翻訳されたテキストと自然に聞こえる音声との隔たりを埋めるため、本システムは高品質な合成と特定話者の声の複製を組み合わせたハイブリッドな TTS パイプラインを統合している。この 2 段階の手法は、言語的な明瞭さを確保し、元の話者の声の個性を保つ。</p>
+<section id="S2.SS3.SSS1"><h4>2.3.1 音声合成のための MeloTTS</h4>
+<p id="S2.SS3.SSS1.p1.1">音声合成の処理には MeloTTS [<a href="#bib.bibx27">27</a>] を採用する。これは低遅延のストリーミングに最適化された、オープンソースの非自己回帰型 TTS フレームワークである。CPU と GPU の両方でリアルタイム推論（すなわち音声合成）に対応し、44.1 kHz の音声を高い忠実度で出力する。その品質にもかかわらずモデルは効率的であり、中程度の性能のハードウェアでも滑らかに動作する。MeloTTS は非自己回帰型アーキテクチャを活用し、1 ステップで音声を生成できる。英語、スペイン語、フランス語、中国語、日本語、韓国語を含む複数の言語と訛りに対応する。さらに、話速の調整も可能であり、さまざまな用途に柔軟に対応できる。</p>
+</section>
+<section id="S2.SS3.SSS2"><h4>2.3.2 完全な再学習による声の複製</h4>
+<p id="S2.SS3.SSS2.p1.1">スタイル変換によって事前学習済みモデルを適応させる手法（30 秒の音声による「声色」の調整など）とは異なり、本研究では話者の個性を高い忠実度で複製するために完全な再学習の戦略を採用する。この手法はゼロショットの声の複製システムが抱える限界に対処するものである。そうしたシステムは、資源の少ない状況では個人の声の特徴（息の混じり具合、ピッチの輪郭など）を保つのに苦労することが多い。実装の流れは次のとおりである。</p>
+<ul><li><p id="S2.I2.i1.p1.1">ベースモデルの選定: 目的言語のコーパス（スペイン語の場合は、雑音がなく一貫した 25 時間の音声）で事前学習した重みで MeloTTS を初期化し、導入対象言語の音素の網羅性を優先する。</p>
+</li>
+<li><p id="S2.I2.i2.p1.1">話者固有の再学習: 対象話者の雑音のない音声 30 分（業界標準の長さ）を用いて、モデルのパラメータをファインチューニングした。MeloTTS の場合、その対象は音声生成器、継続長予測器、音声識別器の各モデルである。我々の試験によれば、最後の識別器は凍結でき、それにより処理が速くなる。</p>
+</li>
+</ul>
+<p id="S2.SS3.SSS2.p3.1">ベースモデルは、LibriVox データセット [<a href="#bib.bibx14">14</a>] を用いて男性のスペイン語話者について学習した。話者固有モデルの再学習は、NVIDIA A100@40GB GPU で 56 時間かけて行った。損失が安定したため、235k エポックの後に処理を停止した。</p>
+</section>
+</section>
+</section>
+<section id="S3"><h2>3 ハードウェアの実装</h2>
+<p id="S3.p1.1">多様な利用者層、とりわけ高齢者のように技術に関するリテラシーが限られる人々を含めて包摂性を確保するため、本システムは現代的なデジタルインターフェースとの互換性を保ちながら、アナログ FM ラジオによる送信を優先する。FM に基づく設計は、安価で広く入手できる受信機（携帯型トランジスタラジオなど）を通じて、誰もが利用できることを保証する。Bluetooth マルチキャストと仮想オーディオルーティングは、技術に詳しい利用者向けの補助的な選択肢として残している。</p>
+<section id="S3.SS1"><h3>3.1 普遍的な導入のためのアナログ FM ラジオ</h3>
+<p id="S3.SS1.p1.1">ハードウェア導入の中核は、商用周波数帯（87.5-108 MHz）の端で動作するように設計した、小型で低電力の FM 送信機である。これにより、免許を受けた放送との干渉を避けながら、従来の機器で受信できる。このシステムは 3 つの主要な構成要素から成る。</p>
+<ul><li><p id="S3.I1.i1.p1.1">送信モジュール: 搬送周波数 105.1 MHz、既定の出力電力 0.5 W で動作する DSP PLL FM 送信モジュールを組み込んだ。</p>
+</li>
+<li><p id="S3.I1.i2.p1.1">増幅段: A 級増幅器（利得 ×100、入力 12 V）が信号を 2.0 W まで増幅し、広い屋内空間（講堂など）をカバーできるようにする。</p>
+</li>
+<li><p id="S3.I1.i3.p1.1">アンテナシステム: 利得 +3 dB、インピーダンス 50 $\Omega$ の垂直偏波の小型パッチパネルアンテナが、100 m を超える信号の漏洩を最小限に抑えながら、堅牢なカバレッジを確保する。</p>
+</li>
+</ul>
+<p id="S3.SS1.p3.1">本機はバッテリーまたは AC アダプタからの 12 V DC 入力に対応する。温度ヒューズと電流制限器が過熱を防ぐ。図 <a href="#S3.F2">2</a> に、試験で使用したハードウェアの写真を示す。ハードウェアは PBS 製の筐体に収められている。本システムは3.5 mm ジャック、micro-USB、内蔵マイクによる多様な音声入力を備える。また、送信情報を表示する LCD 画面と、音量、再生/一時停止、周波数選択のボタンを備えている。</p>
+<figure id="S3.F2"><img src="transmitter_front.jpeg" alt="図"><img src="transmitter_back.jpeg" alt="図"><figcaption><strong>図 2</strong>: 無線送信機とノート PC。</figcaption></figure>
+</section>
+<section id="S3.SS2"><h3>3.2 補完的なデジタルインターフェース</h3>
+<p id="S3.SS2.p1.1">スマートフォンやコンピュータを持つ利用者向けに、本システムは翻訳された音声を Bluetooth ヘッドホン（マルチキャストのペアリングによる）や、ビデオ会議ツール用の仮想マイク出力へ任意で送ることができる。ただし、これらのインターフェースは FM ラジオに対する副次的なものである。FM ラジオは、その簡便さ、費用対効果、旧来の機器との互換性から、依然として主要な経路である。これらの設定方法は、関連する GitHub ページで説明している。</p>
+</section>
+</section>
+<section id="S4"><h2>4 実験と評価</h2>
+<p id="S4.p1.1">我々は欧州議会の録音を収録した Europarl データセット [<a href="#bib.bibx11">11</a>] を用いて本解決策を評価した。このデータセットでは、演説が複数の言語で行われ、翻訳されている。検証にはテストサブセットを選び、最長 3 時間の音声とそれに対応する書き起こし文について、英語からスペイン語への翻訳におけるシステムの性能を評価した。</p>
+<p id="S4.p2.1">以下に示す分析は、システムの遅延、音声認識と翻訳の誤り、声の複製の品質（1 人の利用者について）、ハードウェア無線構成の性能という、いくつかの重要な側面を扱う。</p>
+<section id="S4.SS1"><h3>4.1 遅延の試験</h3>
+<p id="S4.SS1.p1.1">この実験では話者が文を話し始めた瞬間から再生が始まるまでの遅延を定量化する。図 <a href="#S4.F3">3</a> に 10 分間の演説の例を示し、時間に伴う遅延の変動を表す。この断片は Europarl テストセットの最初の 8 つの音声ファイルであり、異なる話者による政治演説から成る。これらの演説は、多様な声の特徴、訛り、話し方を含んでいる。全体の遅延は平均約 2.5 秒で、ピークは 5 秒に達しており、多様な入力信号に対するシステムの挙動をよく表している。ほとんどの構成要素は安定した範囲に収まっている。文献では、2.5 秒はリアルタイム翻訳の妥当な閾値とみなされている [<a href="#bib.bibx1">1</a>]。</p>
+<figure id="S4.F3"><img src="latencia2.png" alt="図"><figcaption><strong>図 3</strong>: パイプラインの全モジュールを含む、10 分間の音声を用いた遅延試験の結果。</figcaption></figure>
+<p id="S4.SS1.p2.1">Whisper と MeloTTS は RTX 5090 GPU 上で並列に動作させ、LLM のタスクは、API 経由でアクセスするクラウド上の A100 を利用した。遅延の主な要因は LLM 関連のタスクであり、クラウド資源を共有しているため制御が難しい。専用の推論サービスを使えば、ばらつきを減らせる可能性がある。遅延のピークはまれであり、システムの典型的な性能を表すものではない。より性能の低いハードウェアでは、遅延が大幅に増加する可能性が高い。したがって、我々の実験で用いたものと同様のクラウドベースの資源を導入することを推奨する。</p>
+</section>
+<section id="S4.SS2"><h3>4.2 明瞭性の試験</h3>
+<figure id="S4.F4"><img src="metrics.png" alt="図"><figcaption><strong>図 4</strong>: Whisper の評価における WER と、LLM による翻訳の評価における BLEU および COMET。</figcaption></figure>
+<p id="S4.SS2.p1.1">図 <a href="#S4.F4">4</a> に明瞭性の結果を示す。Whisper は WER で評価し、翻訳用 LLM は BLEU スコアと COMET スコアで評価した。報告する WER は、文献に見られる値と一致している。この Whisper モデルの基準となる WER は約 9.5% であるのに対し、我々のデータセットでの評価では中央値 4.5% が得られた。モデルには何の変更も加えていないため、このわずかな性能向上は、データセット固有の特性によるものかもしれない。</p>
+<p id="S4.SS2.p2.1">翻訳品質については、BLEU スコアの中央値は約 0.5 であり、翻訳の信頼性があまり高くなく、重大な誤りを含むことを示している。一方、より高い COMET スコアは、誤りが存在し、一部の文は誤訳されているものの、翻訳がおおむね許容できるものであることを示唆している。翻訳の方向は英語からスペイン語である。Llama 3.3 はスペイン語から英語への BLEU スコアや COMET スコアを明示的に報告していないが、Multilingual MGSM（ゼロショット）テスト [<a href="#bib.bibx23">23</a>] では 91.1 を記録しており、全体として高い性能を示している。</p>
+<p id="S4.SS2.p3.1">我々の結果と文献で報告されている結果との食い違いは、主に、我々のパイプラインがデータを処理する方法に起因する可能性がある。我々の評価は、単に 2 つの言語を比較するのではなく、実世界の音声記録を評価するものである。遅延を最小化するために一部の区間が途中で切れることがあり、話者の間が文の境界と誤って解釈されることもある。こうした問題を軽減するために検証用の LLM を追加しているが、結果は依然として最先端の水準を下回っている。翻訳品質におけるこのボトルネックは改善すべき重要な領域と認識しており、システムの今後の改良ではこの側面の強化に重点を置くべきである。</p>
+<p id="S4.SS2.p4.1">しかし、人手による評価のほうが依然として優れた方法であり、自動翻訳指標は翻訳品質の評価において信頼できない可能性があることが、研究により示されている [<a href="#bib.bibx28">28</a>]。我々の観察もこれを裏付けている。多くの場合、翻訳は完全に理解できるにもかかわらず、LLM がもたらした語順の変化や構造の違いのために、指標は低いスコアを付ける。我々は指標の妥当性は限定的であるという見解に同意するため、近年の文献で用いられている標準的な指標を報告するにとどめ、その絶対値は強調しない。</p>
+</section>
+<section id="S4.SS3"><h3>4.3 声の複製の主観評価</h3>
+<p id="S4.SS3.p1.1">我々は [<a href="#bib.bibx22">22</a>] に従い、利用者の知覚に基づいて生成音声の品質を評価するための主観評価を実施した。参加者には、有線ヘッドホンを使用すること、聴覚障害がないこと、静かな環境で試験を完了することを条件とした。また、母語と、スペイン語の習熟度（話す、書く、聞く）に関する情報も収集した。</p>
+<p id="S4.SS3.p2.1">評価は、GoListen プラットフォーム [<a href="#bib.bibx6">6</a>] を用いて実装した、標準化された MOS 評定方式に従った。オンライン試験は 2 部構成の 28 問から成る。(1) 元の人間の録音を参照しない合成音声 [<a href="#bib.bibx8">8</a>] と、(2) 合成音声と元の録音との比較 [<a href="#bib.bibx18">18</a>] である。各質問は 1（悪い）から 5（非常に良い）までの尺度で評定した。音声サンプルには音素バランスのとれた文を含めた。</p>
+<figure id="S4.F5"><img src="radarV3.png" alt="図"><figcaption><strong>図 5</strong>: 主観試験の結果: (a) 全文についての図、(b) 文 3 の評定の積み上げ表示。</figcaption></figure>
+<p id="S4.SS3.p3.1">分析は 2 部構成とした。まず、文ごとに、全被験者にわたって各項目を評価した。次に、評価した全項目について、各文のばらつきを分析した。30 人の評価者が試験を完了した。図 <a href="#S4.F5">5</a>a に示すように、全体として最も高い評定を得たのは文 1 と文 3 であった。文 3 は特に、聞き取りの労力、理解度、話速の点で優れており、ほとんどの評定が 5 であった（図 <a href="#S4.F5">5</a>b）。ただし、心地よさのスコアはやや低かった。文 4 は全体的な品質は良好であったが、聞き取りにより多くの労力を要し、調音に問題があった。文 2 は理解度では良好な結果であったが、発音と話速に難があった。</p>
+<p id="S4.SS3.p4.1">まとめると、評価者は合成音声を高く評価しており、元の人間の録音と比較した場合は特にそうであった。これらの有望な結果は本解決策の可能性を際立たせると同時に、声の心地よさや調音といった改善すべき領域を明らかにしている。詳細については、試験<sup><a href="#fn4" id="fnref4">※4</a></sup>と公開リポジトリを参照されたい。<sup><a href="#fn5" id="fnref5">※5</a></sup></p>
+<figure id="S4.T1"><table><tr><th>Location</th><th>Peak Power (dBm)</th><th>Signal Power (dBm)</th><th>SNR (dB)</th></tr><tr><th>Antenna</th><td>-53.8</td><td>-56.0</td><td>59.1</td></tr><tr><th>最前列中央（最良の場合）</th><td>-75.4</td><td>-77.6</td><td>47.3</td></tr><tr><th>Interior (Avg $\pm$ S.D.)∗</th><td>-82.0$\pm$7.3</td><td>-83.1$\pm$7.0</td><td>38.2$\pm$5.7</td></tr><tr><th>遠い隅（最悪の場合）</th><td>-93.2</td><td>-95.1</td><td>33.7</td></tr><tr><th>Adjacent Room</th><td>-106.0</td><td>-108.3</td><td>20.5</td></tr></table>
+<figcaption><strong>表 1</strong>: 講堂内のさまざまな位置で測定した FM 送信機の性能パラメータ</figcaption></figure>
+</section>
+<section id="S4.SS4"><h3>4.4 ハードウェアの試験</h3>
+<p id="S4.SS4.p1.1">FM 送信機の性能を検証するため、動作の信頼性と、指定区域内への信号の閉じ込めを評価した。測定は ETSIT-UPM の講堂で行った。この講堂では、壁の不規則な吸収、物理的な障害物、環境雑音が伝搬に影響を与えていた。この部屋は最大 195 人を収容できる。平面の寸法は 12.50 m $\times$ 14.60 m である。送信アンテナは、カバレッジを最適化するため、舞台中央の高さ 2 m の位置に、客席に向けて設置した。</p>
+<p id="S4.SS4.p2.1">この管理された環境で、校正済みのハンドヘルド型スペクトラムアナライザ N9342C と、ETS Lindgren Model 7405 キットの試験用アンテナを使用した。基準信号として、一定の 440Hz（A 音）、白色雑音、20 秒間の音声記録の一式を用いた。信号性能の空間的なばらつきを捉え、隣接する部屋への漏洩を評価するため、講堂内の要所で測定を行った。</p>
+<p id="S4.SS4.p3.1">信号対雑音比（signal-to-noise ratio: SNR）、周波数帯域の漏洩、信号強度の平均測定値を表 <a href="#S4.T1">1</a> に示す。講堂内の区域では SNR が一貫して 30 dB を上回り、良好な受信品質を示した。これに対し、講堂の外での測定では SNR は 20 dB 前後であり、信号品質が最低限であることを示唆している。ただし、観測された漏洩は許容できる干渉の閾値を下回っている。また、33.31 $\pm$ 10.2 kHz の周波数偏移も観測されたが、これは妥当な範囲に収まっている。3 人の協力者による主観試験では、音声の明瞭さについて一様に肯定的な意見が得られた。</p>
+</section>
+</section>
+<section id="S5"><h2>5 結論</h2>
+<p id="S5.p1.1">我々は最先端のオープンソースの構成要素を適応させ、多言語翻訳と複製音声の合成のためのシステムを設計、実装、試験することに成功した。利用者は、標準的なラジオまたは Bluetooth 機器を使って我々の放送を聞くことができる。</p>
+<p id="S5.p2.1">英語からスペイン語への翻訳の試験において、本システムが通信にもたらした遅延は 5 秒であり、平均で、書き起こしの WER は 4.5%、BLEU スコアと COMET スコアはそれぞれ 0.5 と 0.75 であった。</p>
+<p id="S5.p3.1">主観試験からは、得られた結果が MOS 尺度で平均 4.20 の評定を達成したと結論づけられる。さらに、ハードウェアの試験では、さまざまな条件下の実環境において、信頼できる信号の閉じ込めと堅牢な性能が確認され、講堂内の平均 SNR は 38.2 dB であった。</p>
+<p id="S5.p4.1">提案システムにはいくつかの改善の余地がある。遅延は本質的に MeloTTS によって左右される。モデルの最適化、特にモデルの内部的な扱い方を最適化すれば、この値を減らせる可能性がある。文の補完と翻訳に用いる 2 つの LLM モデルは、性能を損なわずに実行を高速化するために統合できるかもしれない。</p>
+</section>
+<h2>脚注</h2>
+<ol class="footnotes"><li id="fn1" value="1"><a href="https://github.com/MateoCamara/speech-translator-with-voice-cloning" target="_blank" rel="noopener">https://github.com/MateoCamara/speech-translator-with-voice-cloning</a> <a href="#fnref1">↩</a></li>
+<li id="fn2" value="2"><a href="https://openai/whisper-large-v3-turbo" target="_blank" rel="noopener">openai/whisper-large-v3-turbo</a> <a href="#fnref2">↩</a></li>
+<li id="fn3" value="3"><a href="https://meta-llama/Llama-3.3-70B-Instruct" target="_blank" rel="noopener">meta-llama/Llama-3.3-70B-Instruct</a> <a href="#fnref3">↩</a></li>
+<li id="fn4" value="4"><a href="https://golisten.ucd.ie/task/mushra-test/67d296bf75e8b306f88e3908" target="_blank" rel="noopener">https://golisten.ucd.ie/task/mushra-test/67d296bf75e8b306f88e3908</a> <a href="#fnref4">↩</a></li>
+<li id="fn5" value="5"><a href="https://mateocamara.github.io/s2s" target="_blank" rel="noopener">https://mateocamara.github.io/s2s</a> <a href="#fnref5">↩</a></li>
+</ol>
+<h2>参考文献</h2>
+<ul class="references"><li id="bib.bibx1">[1] Milind Agarwal et al. “Findings of the IWSLT 2023 Evaluation Campaign” In <em>Proc. of the 20th Int. Conf. on Spoken Language Translation (IWSLT)</em> Association for Computational Linguistics, 2023, pp. 1–61 DOI: <a href="https://dx.doi.org/10.18653/v1/2023.iwslt-1.1" target="_blank" rel="noopener">10.18653/v1/2023.iwslt-1.1</a></li>
+<li id="bib.bibx2">[2] Naveen Arivazhagan et al. “Monotonic Infinite Lookback Attention for Simultaneous Machine Translation” arXiv:1906.05218 [cs] arXiv, 2019 DOI: <a href="https://dx.doi.org/10.48550/arXiv.1906.05218" target="_blank" rel="noopener">10.48550/arXiv.1906.05218</a></li>
+<li id="bib.bibx3">[3] Parnia Bahar, Tobias Bieschke and Hermann Ney “A Comparative Study on End-to-end Speech to Text Translation” arXiv:1911.08870 [cs] arXiv, 2019 DOI: <a href="https://dx.doi.org/10.48550/arXiv.1911.08870" target="_blank" rel="noopener">10.48550/arXiv.1911.08870</a></li>
+<li id="bib.bibx4">[4] Parnia Bahar et al. “Start-Before-End and End-to-End: Neural Speech Translation by AppTek and RWTH Aachen University” In <em>Proc. of the 17th Int. Conf. on Spoken Language Translation</em>, 2020, pp. 44–54 DOI: <a href="https://dx.doi.org/10.18653/v1/2020.iwslt-1.3" target="_blank" rel="noopener">10.18653/v1/2020.iwslt-1.3</a></li>
+<li id="bib.bibx5">[5] Loïc Barrault et al. “Joint speech and text machine translation for up to 100 languages” Publisher: Nature Publishing Group In <em>Nature</em> <strong>637.8046</strong>, 2025, pp. 587–593 DOI: <a href="https://dx.doi.org/10.1038/s41586-024-08359-z" target="_blank" rel="noopener">10.1038/s41586-024-08359-z</a></li>
+<li id="bib.bibx6">[6] D. Barry et al. “Go Listen: An End-to-End Online Listening Test Platform” In <em>Journal of Open Research Software</em> <strong>9</strong>, 2021</li>
+<li id="bib.bibx7">[7] Alexandre Bérard et al. “End-to-End Automatic Speech Translation of Audiobooks” ISSN: 2379-190X In <em>Proc. - ICASSP IEEE Int. Conf. Acoust. Speech Signal Process</em>, 2018, pp. 6224–6228 DOI: <a href="https://dx.doi.org/10.1109/ICASSP.2018.8461690" target="_blank" rel="noopener">10.1109/ICASSP.2018.8461690</a></li>
+<li id="bib.bibx8">[8] Marc Bruyninckx et al. “Language-induced voice quality variability in bilinguals” In <em>Journal of Phonetics</em> <strong>22.1</strong>, 1994, pp. 19–31 DOI: <a href="https://dx.doi.org/10.1016/S0095-4470(19)30265-7" target="_blank" rel="noopener">10.1016/S0095-4470(19)30265-7</a></li>
+<li id="bib.bibx9">[9] Christian Fügen, Alex Waibel and Muntsin Kolss “Simultaneous translation of lectures and speeches” In <em>Machine Translation</em> <strong>21.4</strong>, 2007, pp. 209–252 DOI: <a href="https://dx.doi.org/10.1007/s10590-008-9047-0" target="_blank" rel="noopener">10.1007/s10590-008-9047-0</a></li>
+<li id="bib.bibx10">[10] Aaron Grattafiori et al. “The Llama 3 Herd of Models” arXiv:2407.21783 [cs] arXiv, 2024 DOI: <a href="https://dx.doi.org/10.48550/arXiv.2407.21783" target="_blank" rel="noopener">10.48550/arXiv.2407.21783</a></li>
+<li id="bib.bibx11">[11] Javier Iranzo-Sánchez et al. “Europarl-ST: A Multilingual Corpus for Speech Translation of Parliamentary Debates” ISSN: 2379-190X In <em>Proc. - ICASSP IEEE Int. Conf. Acoust. Speech Signal Process</em>, 2020, pp. 8229–8233 DOI: <a href="https://dx.doi.org/10.1109/ICASSP40776.2020.9054626" target="_blank" rel="noopener">10.1109/ICASSP40776.2020.9054626</a></li>
+<li id="bib.bibx12">[12] Javier Iranzo-Sánchez et al. “Streaming cascade-based speech translation leveraged by a direct segmentation model” In <em>Neural Networks</em> <strong>142</strong>, 2021, pp. 303–315 DOI: <a href="https://dx.doi.org/10.1016/j.neunet.2021.05.013" target="_blank" rel="noopener">10.1016/j.neunet.2021.05.013</a></li>
+<li id="bib.bibx13">[13] Ye Jia et al. “Direct Speech-to-Speech Translation with a Sequence-to-Sequence Model” In <em>Proc. Annu. Conf. Int. Speech Commun. Assoc.</em>, 2019, pp. 1123–1127 DOI: <a href="https://dx.doi.org/10.21437/Interspeech.2019-1951" target="_blank" rel="noopener">10.21437/Interspeech.2019-1951</a></li>
+<li id="bib.bibx14">[14] Jodi Kearns “LibriVox: Free Public Domain Audiobooks” Publisher: Emerald Group Publishing Limited In <em>Reference Reviews</em> <strong>28.1</strong>, 2014, pp. 7–8</li>
+<li id="bib.bibx15">[15] A. Lavie et al. “Janus-III: speech-to-speech translation in multiple languages” ISSN: 1520-6149 In <em>Proc. - ICASSP IEEE Int. Conf. Acoust. Speech Signal Process</em> <strong>1</strong>, 1997, pp. 99–102 vol.1 DOI: <a href="https://dx.doi.org/10.1109/ICASSP.1997.599557" target="_blank" rel="noopener">10.1109/ICASSP.1997.599557</a></li>
+<li id="bib.bibx16">[16] Ann Lee et al. “Direct speech-to-speech translation with discrete units” arXiv:2107.05604 [cs] arXiv, 2022 DOI: <a href="https://dx.doi.org/10.48550/arXiv.2107.05604" target="_blank" rel="noopener">10.48550/arXiv.2107.05604</a></li>
+<li id="bib.bibx17">[17] Yusuke Oda et al. “Optimizing segmentation strategies for simultaneous speech translation” In <em>Proc. of the 52nd Annu. Meeting of the Assoc. for Computational Linguistics</em>, 2014, pp. 551–556</li>
+<li id="bib.bibx18">[18] J. Ortega, J. Gonzálezíguez and V. Marrero “AHUMADA: A large speech corpus in Spanish for speaker characterization and identification” In <em>Speech Comm.</em> <strong>31.2–3</strong>, 2000, pp. 255–264 DOI: <a href="https://dx.doi.org/10.1016/S0167-6393(99)00081-3" target="_blank" rel="noopener">10.1016/S0167-6393(99)00081-3</a></li>
+<li id="bib.bibx19">[19] Kishore Papineni et al. “BLEU: a method for automatic evaluation of machine translation” In <em>Proc. of the 40th Annu. Meeting on Assoc. for Computational Linguistics</em>, 2002, pp. 311–318 DOI: <a href="https://dx.doi.org/10.3115/1073083.1073135" target="_blank" rel="noopener">10.3115/1073083.1073135</a></li>
+<li id="bib.bibx20">[20] Alec Radford et al. “Robust Speech Recognition via Large-Scale Weak Supervision” ISSN: 2640-3498 In <em>Proc. of the 40th Int. Conf. on Machine Learning</em>, 2023, pp. 28492–28518 URL: <a href="https://proceedings.mlr.press/v202/radford23a.html" target="_blank" rel="noopener">https://proceedings.mlr.press/v202/radford23a.html</a></li>
+<li id="bib.bibx21">[21] Ricardo Rei et al. “COMET: A Neural Framework for MT Evaluation” In <em>Proc. of the Conf. on Empirical Methods in Natural Language Processing (EMNLP)</em>, 2020, pp. 2685–2702 DOI: <a href="https://dx.doi.org/10.18653/v1/2020.emnlp-main.213" target="_blank" rel="noopener">10.18653/v1/2020.emnlp-main.213</a></li>
+<li id="bib.bibx22">[22] P.. Salza et al. “MOS and pair comparison combined methods for quality evaluation of text-to-speech systems” In <em>Acta Acustica united with Acustica</em> <strong>82.4</strong>, 1996, pp. 650–656</li>
+<li id="bib.bibx23">[23] Freda Shi et al. “Language Models are Multilingual Chain-of-Thought Reasoners” arXiv:2210.03057 [cs] arXiv, 2022 DOI: <a href="https://dx.doi.org/10.48550/arXiv.2210.03057" target="_blank" rel="noopener">10.48550/arXiv.2210.03057</a></li>
+<li id="bib.bibx24">[24] Silero Team “Silero VAD: pre-trained enterprise-grade Voice Activity Detector (VAD), Number Detector and Lang Classifier” In <em>GitHub repository</em> GitHub, <a href="https://github.com/snakers4/silero-vad" target="_blank" rel="noopener">https://github.com/snakers4/silero-vad</a>, 2024</li>
+<li id="bib.bibx25">[25] Hugo Touvron et al. “LLaMA: Open and Efficient Foundation Language Models” arXiv:2302.13971 [cs] arXiv, 2023 DOI: <a href="https://dx.doi.org/10.48550/arXiv.2302.13971" target="_blank" rel="noopener">10.48550/arXiv.2302.13971</a></li>
+<li id="bib.bibx26">[26] Brian Yan et al. “CMU‘s IWSLT 2023 Simultaneous Speech Translation System” In <em>Proc. of the 20th Int. Conf. on Spoken Language Translation (IWSLT)</em>, 2023, pp. 235–240 DOI: <a href="https://dx.doi.org/10.18653/v1/2023.iwslt-1.20" target="_blank" rel="noopener">10.18653/v1/2023.iwslt-1.20</a></li>
+<li id="bib.bibx27">[27] Wenliang Zhao, Xumin Yu and Zengyi Qin “MeloTTS: High-quality Multi-lingual Multi-accent Text-to-Speech”, 2023 URL: <a href="https://github.com/myshell-ai/MeloTTS" target="_blank" rel="noopener">https://github.com/myshell-ai/MeloTTS</a></li>
+<li id="bib.bibx28">[28] Vilém Zouhar et al. “Pitfalls and Outlooks in Using COMET” In <em>Proc. of the 9th Conference on Machine Translation</em>, 2024, pp. 1272–1288</li>
+</ul>
+
+  </article>
+</div>
+</body>
+</html>

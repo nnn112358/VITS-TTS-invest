@@ -1,0 +1,653 @@
+{
+  "table_of_contents": [
+    {
+      "title": "Comparative Evaluation of Expressive Japanese\nCharacter Text-to-Speech with VITS and\nStyle-BERT-VITS2",
+      "heading_level": null,
+      "page_id": 0,
+      "polygon": [
+        [
+          71.71875,
+          54.5386962890625
+        ],
+        [
+          539.95166015625,
+          54.5386962890625
+        ],
+        [
+          539.95166015625,
+          134.239990234375
+        ],
+        [
+          71.71875,
+          134.239990234375
+        ]
+      ]
+    },
+    {
+      "title": "I. INTRODUCTION",
+      "heading_level": null,
+      "page_id": 0,
+      "polygon": [
+        [
+          134.173828125,
+          416.49609375
+        ],
+        [
+          213.375244140625,
+          416.49609375
+        ],
+        [
+          213.375244140625,
+          427.0252380371094
+        ],
+        [
+          134.173828125,
+          427.0252380371094
+        ]
+      ]
+    },
+    {
+      "title": "II. RELATED WORK",
+      "heading_level": null,
+      "page_id": 0,
+      "polygon": [
+        [
+          394.453125,
+          490.3213195800781
+        ],
+        [
+          480.515625,
+          490.3213195800781
+        ],
+        [
+          480.515625,
+          500.283935546875
+        ],
+        [
+          394.453125,
+          500.283935546875
+        ]
+      ]
+    },
+    {
+      "title": "III. MODELS",
+      "heading_level": null,
+      "page_id": 1,
+      "polygon": [
+        [
+          144.333984375,
+          667.08984375
+        ],
+        [
+          202.70530700683594,
+          667.08984375
+        ],
+        [
+          202.70530700683594,
+          677.1621322631836
+        ],
+        [
+          144.333984375,
+          677.1621322631836
+        ]
+      ]
+    },
+    {
+      "title": "A. VITS",
+      "heading_level": null,
+      "page_id": 1,
+      "polygon": [
+        [
+          46.318359375,
+          679.46484375
+        ],
+        [
+          82.44830322265625,
+          679.46484375
+        ],
+        [
+          82.44830322265625,
+          691.8526611328125
+        ],
+        [
+          46.318359375,
+          691.8526611328125
+        ]
+      ]
+    },
+    {
+      "title": "B. Style-BERT-VITS2 JP Extra",
+      "heading_level": null,
+      "page_id": 1,
+      "polygon": [
+        [
+          309.287109375,
+          416.49609375
+        ],
+        [
+          438.9812316894531,
+          416.49609375
+        ],
+        [
+          438.9812316894531,
+          428.4036560058594
+        ],
+        [
+          309.287109375,
+          428.4036560058594
+        ]
+      ]
+    },
+    {
+      "title": "IV. METHOD",
+      "heading_level": null,
+      "page_id": 2,
+      "polygon": [
+        [
+          407.302734375,
+          487.65234375
+        ],
+        [
+          465.76690673828125,
+          487.65234375
+        ],
+        [
+          465.76690673828125,
+          499.0540466308594
+        ],
+        [
+          407.302734375,
+          499.0540466308594
+        ]
+      ]
+    },
+    {
+      "title": "V. EXPERIMENTS",
+      "heading_level": null,
+      "page_id": 3,
+      "polygon": [
+        [
+          399.533203125,
+          311.6953125
+        ],
+        [
+          475.435546875,
+          311.6953125
+        ],
+        [
+          475.435546875,
+          322.2253112792969
+        ],
+        [
+          399.533203125,
+          322.2253112792969
+        ]
+      ]
+    },
+    {
+      "title": "A. Mean Opinion Score",
+      "heading_level": null,
+      "page_id": 3,
+      "polygon": [
+        [
+          311.9765625,
+          328.2432556152344
+        ],
+        [
+          410.16949462890625,
+          328.2432556152344
+        ],
+        [
+          410.16949462890625,
+          338.2058410644531
+        ],
+        [
+          311.9765625,
+          338.2058410644531
+        ]
+      ]
+    },
+    {
+      "title": "B. Comparative Mean Opinion Score",
+      "heading_level": null,
+      "page_id": 4,
+      "polygon": [
+        [
+          47.8125,
+          286.171875
+        ],
+        [
+          202.51754760742188,
+          286.171875
+        ],
+        [
+          202.51754760742188,
+          296.44989013671875
+        ],
+        [
+          47.8125,
+          296.44989013671875
+        ]
+      ]
+    },
+    {
+      "title": "C. Intra-Speaker Consistency",
+      "heading_level": null,
+      "page_id": 4,
+      "polygon": [
+        [
+          48.41015625,
+          669.7100219726562
+        ],
+        [
+          169.8003692626953,
+          669.7100219726562
+        ],
+        [
+          169.8003692626953,
+          679.6726226806641
+        ],
+        [
+          48.41015625,
+          679.6726226806641
+        ]
+      ]
+    },
+    {
+      "title": "D. Word Error Rate",
+      "heading_level": null,
+      "page_id": 4,
+      "polygon": [
+        [
+          309.5859375,
+          657.80859375
+        ],
+        [
+          394.9764099121094,
+          657.80859375
+        ],
+        [
+          394.9764099121094,
+          667.9275512695312
+        ],
+        [
+          309.5859375,
+          667.9275512695312
+        ]
+      ]
+    },
+    {
+      "title": "VI. DISCUSSION",
+      "heading_level": null,
+      "page_id": 5,
+      "polygon": [
+        [
+          137.4609375,
+          555.71484375
+        ],
+        [
+          210.6367645263672,
+          555.71484375
+        ],
+        [
+          210.6367645263672,
+          567.4659729003906
+        ],
+        [
+          137.4609375,
+          567.4659729003906
+        ]
+      ]
+    },
+    {
+      "title": "VII. CONCLUSION",
+      "heading_level": null,
+      "page_id": 5,
+      "polygon": [
+        [
+          396.84375,
+          549.52734375
+        ],
+        [
+          478.125,
+          549.52734375
+        ],
+        [
+          478.125,
+          560.7339630126953
+        ],
+        [
+          396.84375,
+          560.7339630126953
+        ]
+      ]
+    },
+    {
+      "title": "ACKNOWLEDGMENTS",
+      "heading_level": null,
+      "page_id": 5,
+      "polygon": [
+        [
+          391.46484375,
+          669.4013671875
+        ],
+        [
+          483.50390625,
+          669.4013671875
+        ],
+        [
+          483.50390625,
+          679.3639678955078
+        ],
+        [
+          391.46484375,
+          679.3639678955078
+        ]
+      ]
+    },
+    {
+      "title": "REFERENCES",
+      "heading_level": null,
+      "page_id": 6,
+      "polygon": [
+        [
+          144.931640625,
+          52.20703125
+        ],
+        [
+          202.39466857910156,
+          52.20703125
+        ],
+        [
+          202.39466857910156,
+          62.75811767578125
+        ],
+        [
+          144.931640625,
+          62.75811767578125
+        ]
+      ]
+    }
+  ],
+  "page_stats": [
+    {
+      "page_id": 0,
+      "text_extraction_method": "pdftext",
+      "block_counts": [
+        [
+          "Span",
+          182
+        ],
+        [
+          "Line",
+          92
+        ],
+        [
+          "Text",
+          11
+        ],
+        [
+          "SectionHeader",
+          3
+        ],
+        [
+          "PageHeader",
+          1
+        ]
+      ],
+      "block_metadata": {
+        "llm_request_count": 0,
+        "llm_error_count": 0,
+        "llm_tokens_used": 0,
+        "previous_text": "",
+        "previous_type": "",
+        "previous_order": 0
+      }
+    },
+    {
+      "page_id": 1,
+      "text_extraction_method": "pdftext",
+      "block_counts": [
+        [
+          "Span",
+          205
+        ],
+        [
+          "Line",
+          110
+        ],
+        [
+          "Text",
+          9
+        ],
+        [
+          "SectionHeader",
+          3
+        ]
+      ],
+      "block_metadata": {
+        "llm_request_count": 0,
+        "llm_error_count": 0,
+        "llm_tokens_used": 0,
+        "previous_text": "",
+        "previous_type": "",
+        "previous_order": 0
+      }
+    },
+    {
+      "page_id": 2,
+      "text_extraction_method": "pdftext",
+      "block_counts": [
+        [
+          "Span",
+          82
+        ],
+        [
+          "Line",
+          44
+        ],
+        [
+          "Text",
+          4
+        ],
+        [
+          "Figure",
+          1
+        ],
+        [
+          "Caption",
+          1
+        ],
+        [
+          "SectionHeader",
+          1
+        ],
+        [
+          "FigureGroup",
+          1
+        ]
+      ],
+      "block_metadata": {
+        "llm_request_count": 0,
+        "llm_error_count": 0,
+        "llm_tokens_used": 0,
+        "previous_text": "",
+        "previous_type": "",
+        "previous_order": 0
+      }
+    },
+    {
+      "page_id": 3,
+      "text_extraction_method": "pdftext",
+      "block_counts": [
+        [
+          "Span",
+          317
+        ],
+        [
+          "Line",
+          105
+        ],
+        [
+          "TableCell",
+          18
+        ],
+        [
+          "Text",
+          9
+        ],
+        [
+          "SectionHeader",
+          2
+        ],
+        [
+          "Caption",
+          1
+        ],
+        [
+          "Table",
+          1
+        ],
+        [
+          "TableGroup",
+          1
+        ]
+      ],
+      "block_metadata": {
+        "llm_request_count": 0,
+        "llm_error_count": 0,
+        "llm_tokens_used": 0,
+        "previous_text": "",
+        "previous_type": "",
+        "previous_order": 0
+      }
+    },
+    {
+      "page_id": 4,
+      "text_extraction_method": "pdftext",
+      "block_counts": [
+        [
+          "Span",
+          277
+        ],
+        [
+          "Line",
+          96
+        ],
+        [
+          "TableCell",
+          38
+        ],
+        [
+          "Text",
+          7
+        ],
+        [
+          "SectionHeader",
+          3
+        ],
+        [
+          "Caption",
+          2
+        ],
+        [
+          "Table",
+          2
+        ],
+        [
+          "TableGroup",
+          2
+        ]
+      ],
+      "block_metadata": {
+        "llm_request_count": 0,
+        "llm_error_count": 0,
+        "llm_tokens_used": 0,
+        "previous_text": "",
+        "previous_type": "",
+        "previous_order": 0
+      }
+    },
+    {
+      "page_id": 5,
+      "text_extraction_method": "pdftext",
+      "block_counts": [
+        [
+          "Span",
+          239
+        ],
+        [
+          "Line",
+          101
+        ],
+        [
+          "TableCell",
+          20
+        ],
+        [
+          "Text",
+          11
+        ],
+        [
+          "SectionHeader",
+          3
+        ],
+        [
+          "Caption",
+          1
+        ],
+        [
+          "Table",
+          1
+        ],
+        [
+          "TableGroup",
+          1
+        ]
+      ],
+      "block_metadata": {
+        "llm_request_count": 0,
+        "llm_error_count": 0,
+        "llm_tokens_used": 0,
+        "previous_text": "",
+        "previous_type": "",
+        "previous_order": 0
+      }
+    },
+    {
+      "page_id": 6,
+      "text_extraction_method": "pdftext",
+      "block_counts": [
+        [
+          "Span",
+          365
+        ],
+        [
+          "Line",
+          115
+        ],
+        [
+          "ListItem",
+          31
+        ],
+        [
+          "ListGroup",
+          2
+        ],
+        [
+          "SectionHeader",
+          1
+        ]
+      ],
+      "block_metadata": {
+        "llm_request_count": 0,
+        "llm_error_count": 0,
+        "llm_tokens_used": 0,
+        "previous_text": "",
+        "previous_type": "",
+        "previous_order": 0
+      }
+    }
+  ],
+  "debug_data_path": "debug_data/JCharTTS_2505.17320"
+}

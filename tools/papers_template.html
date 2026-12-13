@@ -1,0 +1,757 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>関連論文リスト — VITS 系 TTS モデル系譜</title>
+<style>
+/* 共通デザインシステム（tts_lineage_viz.html / papers/paper.css と統一） */
+*, *::before, *::after { box-sizing: border-box; }
+[hidden] { display: none !important; }
+:root {
+  --bg: #ffffff;
+  --surface: #ffffff;
+  --fg: #0b0b0b;
+  --muted: #666666;
+  --line: #e5e5e5;
+  --line-soft: #f0f0f0;
+  --op: #f5f5f5;
+  --rule: #cfcfcf;
+  --pane-head: #fafafa;
+  --accent: #ffc83d;
+  --accent-soft: #fff3c4;
+  --accent-ink: #8a5a00;
+  --hot: #ececec;
+  --link: #246eb5;
+  --sans: system-ui, -apple-system, "Segoe UI", Inter, "Hiragino Sans", "Noto Sans JP", sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  --conv: #4c8a34; --conv-soft: #dcefd3;
+  --attention: #7c4dba; --attention-soft: #ece4f7;
+  --ff: #2f7fb5; --ff-soft: #d3eaf7;
+  --router: #d0661f; --router-soft: #fbe2d2;
+  --output: #23877b; --output-soft: #d4efe9;
+  --structure: #7a7a7a; --structure-soft: #ececec;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0b0b0b;
+    --surface: #131316;
+    --fg: #f2f2f5;
+    --muted: #9c9ca6;
+    --line: #26262b;
+    --line-soft: #1c1c21;
+    --op: #1a1a1f;
+    --rule: #3a3a42;
+    --pane-head: #111114;
+    --accent-soft: #3a2e0a;
+    --accent-ink: #ffd666;
+    --hot: #232329;
+    --link: #6fb6e6;
+    --conv: #86c96b; --conv-soft: #182e12;
+    --attention: #b896e8; --attention-soft: #2c2140;
+    --ff: #6fb6e6; --ff-soft: #10283a;
+    --router: #f08a4a; --router-soft: #3b2214;
+    --output: #5cc6b6; --output-soft: #0f2e2a;
+    --structure: #a3a3a3; --structure-soft: #1f1f1f;
+  }
+}
+
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  color: var(--fg);
+  background: var(--bg);
+  font: 14px/1.65 var(--sans);
+  min-height: 100vh;
+}
+a { color: var(--link); }
+
+.fam-conv { --fam: var(--conv); --fam-soft: var(--conv-soft); }
+.fam-attention { --fam: var(--attention); --fam-soft: var(--attention-soft); }
+.fam-ff { --fam: var(--ff); --fam-soft: var(--ff-soft); }
+.fam-router { --fam: var(--router); --fam-soft: var(--router-soft); }
+.fam-output { --fam: var(--output); --fam-soft: var(--output-soft); }
+.fam-structure { --fam: var(--structure); --fam-soft: var(--structure-soft); }
+
+/* ---------- 上部ナビゲーションバー ---------- */
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 10px;
+  padding: 8px 16px;
+  background: color-mix(in srgb, var(--pane-head) 92%, transparent);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border-bottom: 1px solid var(--line);
+}
+.topbar-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 11px;
+  border-radius: 999px;
+  background: var(--fg);
+  color: var(--bg);
+  text-decoration: none;
+  font: 700 12px var(--sans);
+  white-space: nowrap;
+}
+.topbar-back:hover { opacity: .85; }
+.topbar-title {
+  font: 700 14px var(--sans);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.count-pill {
+  font: 600 11px var(--mono);
+  color: var(--muted);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 2px 9px;
+  white-space: nowrap;
+}
+.topbar-right {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.seg {
+  display: inline-flex;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  overflow: hidden;
+  background: var(--surface);
+}
+.seg button {
+  font: 500 11.5px var(--sans);
+  color: var(--muted);
+  background: transparent;
+  border: 0;
+  padding: 3px 10px;
+  height: 26px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.seg button + button { border-left: 1px solid var(--line); }
+.seg button.active { background: var(--fg); color: var(--bg); font-weight: 600; }
+
+/* ---------- メインコンテナ ---------- */
+.wrap {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 20px 18px 48px;
+}
+
+.hero {
+  margin-bottom: 16px;
+}
+.hero h1 {
+  margin: 0 0 4px;
+  font: 700 22px/1.3 var(--sans);
+}
+.hero p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+/* ---------- フィルタ・検索バー ---------- */
+.controls {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 14px;
+  margin-bottom: 18px;
+  background: var(--pane-head);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.ctrl-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.search-box {
+  position: relative;
+  flex: 1 1 240px;
+  min-width: 200px;
+}
+.search-box input {
+  width: 100%;
+  height: 34px;
+  padding: 0 30px 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--fg);
+  font: 13px var(--sans);
+  outline: none;
+}
+.search-box input:focus {
+  border-color: var(--accent-ink);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 25%, transparent);
+}
+.search-clear {
+  position: absolute;
+  right: 6px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 22px;
+  height: 22px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--op);
+  color: var(--muted);
+  font: 700 13px/22px var(--sans);
+  cursor: pointer;
+  padding: 0;
+}
+.search-clear:hover { color: var(--fg); background: var(--hot); }
+
+.ctrl-select {
+  height: 34px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--fg);
+  font: 500 12.5px var(--sans);
+  cursor: pointer;
+}
+.cat-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+.cat-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font: 500 12px var(--sans);
+  color: var(--fg);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 3px 11px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.cat-pill:hover { background: var(--op); border-color: var(--rule); }
+.cat-pill.active {
+  background: var(--fg);
+  color: var(--bg);
+  border-color: var(--fg);
+  font-weight: 600;
+}
+.cat-pill .cnt {
+  font: 600 10.5px var(--mono);
+  opacity: .75;
+}
+.cat-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--fam, var(--muted));
+}
+.cat-pill.active .cat-dot { background: var(--accent); }
+
+.reset-btn {
+  margin-left: auto;
+  font: 500 11.5px var(--sans);
+  color: var(--muted);
+  background: transparent;
+  border: 1px dashed var(--rule);
+  border-radius: 999px;
+  padding: 3px 10px;
+  cursor: pointer;
+}
+.reset-btn:hover { color: var(--fg); border-color: var(--fg); }
+
+/* ---------- カード表示 ---------- */
+.grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 15px 16px 14px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  transition: border-color .15s, box-shadow .15s;
+}
+.card:hover {
+  border-color: var(--rule);
+  box-shadow: 0 3px 12px rgb(0 0 0 / .05);
+}
+.card-top {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.role-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font: 600 11px var(--sans);
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--fam-soft);
+  color: var(--fam);
+  border: 1px solid color-mix(in srgb, var(--fam) 38%, transparent);
+}
+.venue {
+  font: 600 11px var(--mono);
+  color: var(--muted);
+  background: var(--op);
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  padding: 1px 7px;
+}
+.arxiv-id {
+  margin-left: auto;
+  font: 500 11px var(--mono);
+  color: var(--muted);
+  text-decoration: none;
+}
+.arxiv-id:hover { color: var(--link); text-decoration: underline; }
+
+.card-title {
+  margin: 0;
+  font: 700 15.5px/1.45 var(--sans);
+}
+.card-title a {
+  color: var(--fg);
+  text-decoration: none;
+}
+.card-title a:hover {
+  color: var(--link);
+  text-decoration: underline;
+}
+.card-short {
+  display: inline-block;
+  font: 700 12px var(--mono);
+  color: var(--accent-ink);
+  background: var(--accent-soft);
+  padding: 0 6px;
+  border-radius: 4px;
+  margin-right: 6px;
+  vertical-align: 1px;
+}
+.en-title {
+  margin: -2px 0 0;
+  font: 12px/1.45 var(--sans);
+  color: var(--muted);
+}
+.authors {
+  margin: 0;
+  font: 11.5px/1.4 var(--sans);
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.abs-wrap {
+  margin: 2px 0 0;
+}
+.abs {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.65;
+  color: color-mix(in srgb, var(--fg) 85%, var(--muted));
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.abs.open {
+  display: block;
+  -webkit-line-clamp: unset;
+}
+.abs-toggle {
+  margin-top: 3px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--link);
+  font: 600 11.5px var(--sans);
+  cursor: pointer;
+}
+.abs-toggle:hover { text-decoration: underline; }
+
+.card-foot {
+  margin-top: auto;
+  padding-top: 10px;
+  border-top: 1px solid var(--line-soft);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  align-items: center;
+}
+.chips-lbl {
+  font: 600 10.5px var(--sans);
+  color: var(--muted);
+  margin-right: 2px;
+}
+.mchip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font: 600 11px var(--sans);
+  padding: 2px 8px;
+  border-radius: 6px;
+  border: 1px solid color-mix(in srgb, var(--fam) 45%, var(--line));
+  background: var(--fam-soft);
+  color: var(--fg);
+  text-decoration: none;
+}
+.mchip:hover { filter: brightness(.94); text-decoration: none; }
+
+.actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.paper-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font: 700 12px var(--sans);
+  padding: 5px 13px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+  border: 1px solid color-mix(in srgb, var(--accent-ink) 38%, transparent);
+  text-decoration: none;
+  white-space: nowrap;
+}
+.paper-btn:hover { background: var(--accent); color: #1a1200; }
+.sub-link {
+  font: 500 11.5px var(--mono);
+  color: var(--muted);
+  text-decoration: none;
+  padding: 3px 7px;
+  border-radius: 6px;
+  border: 1px solid var(--line);
+  background: var(--op);
+}
+.sub-link:hover { color: var(--fg); border-color: var(--rule); }
+
+/* ---------- テーブル表示 ---------- */
+.table-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+}
+.tbl {
+  border-collapse: collapse;
+  width: 100%;
+  min-width: 820px;
+  font-size: 12.5px;
+}
+.tbl th {
+  text-align: left;
+  font: 700 11px var(--sans);
+  color: var(--muted);
+  background: var(--pane-head);
+  padding: 9px 11px;
+  border-bottom: 1px solid var(--rule);
+  white-space: nowrap;
+}
+.tbl td {
+  padding: 9px 11px;
+  border-bottom: 1px solid var(--line-soft);
+  vertical-align: top;
+  line-height: 1.55;
+}
+.tbl tbody tr:last-child td { border-bottom: 0; }
+.tbl tbody tr:hover td { background: var(--hot); }
+.tbl .t-name { font-weight: 700; white-space: nowrap; }
+.tbl .t-title { font-weight: 600; color: var(--fg); text-decoration: none; }
+.tbl .t-title:hover { color: var(--link); text-decoration: underline; }
+.tbl .t-en { font-size: 11.5px; color: var(--muted); margin-top: 2px; }
+.tbl .t-links { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 5px; }
+
+/* ---------- 空状態 ---------- */
+.empty {
+  text-align: center;
+  padding: 48px 16px;
+  color: var(--muted);
+  border: 1px dashed var(--rule);
+  border-radius: 12px;
+}
+.empty b { display: block; color: var(--fg); margin-bottom: 6px; font-size: 15px; }
+
+/* ---------- レスポンシブ ---------- */
+@media (max-width: 860px) {
+  .grid { grid-template-columns: 1fr; }
+}
+@media (max-width: 640px) {
+  .topbar { padding: 8px 12px; }
+  .wrap { padding: 14px 12px 36px; }
+  .hero h1 { font-size: 19px; }
+  .ctrl-select { flex: 1 1 130px; }
+  .table-wrap { border: 0; background: transparent; overflow: visible; }
+  .tbl { min-width: 0; display: block; }
+  .tbl thead { display: none; }
+  .tbl tbody, .tbl tr, .tbl td { display: block; width: auto; }
+  .tbl tr {
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: var(--surface);
+    padding: 10px 12px;
+    margin-bottom: 10px;
+  }
+  .tbl td { border: 0; padding: 3px 0; }
+  .tbl tbody tr:hover td { background: none; }
+}
+</style>
+</head>
+<body>
+<nav class="topbar" aria-label="ナビゲーション">
+  <a class="topbar-back" href="index.html">← 系譜図</a>
+  <span class="topbar-title">関連論文リスト <span class="count-pill" id="count-pill"></span></span>
+  <div class="topbar-right">
+    <span class="seg" role="tablist" aria-label="表示切替">
+      <button type="button" id="view-card" class="active" role="tab">カード</button>
+      <button type="button" id="view-table" role="tab">一覧表</button>
+    </span>
+  </div>
+</nav>
+
+<main class="wrap">
+  <header class="hero">
+    <h1>VITS 系 TTS 関連論文リスト</h1>
+    <p>系譜図に掲載したモデルの元論文・前駆研究・部品・比較・応用論文の一覧です。CC ライセンス論文（6 本）は日本語訳を収録し、その他の論文は arXiv 原文へリンクしています。</p>
+  </header>
+
+  <section class="controls" aria-label="検索と絞り込み">
+    <div class="ctrl-row">
+      <div class="search-box">
+        <input type="search" id="q" placeholder="タイトル・論文名・著者・概要・学会で検索（/ でフォーカス）" autocomplete="off">
+        <button type="button" class="search-clear" id="q-clear" hidden aria-label="検索をクリア">×</button>
+      </div>
+      <select class="ctrl-select" id="model-sel" aria-label="関連モデルで絞り込み"></select>
+      <select class="ctrl-select" id="sort-sel" aria-label="並び替え">
+        <option value="order">系譜順（デフォルト）</option>
+        <option value="year_desc">発表年：新しい順</option>
+        <option value="year_asc">発表年：古い順</option>
+        <option value="name">論文名（A→Z）</option>
+      </select>
+    </div>
+    <div class="ctrl-row">
+      <div class="cat-pills" id="cat-pills" role="tablist" aria-label="カテゴリで絞り込み"></div>
+      <button type="button" class="reset-btn" id="reset-btn" hidden>条件をリセット</button>
+    </div>
+  </section>
+
+  <div id="list-root"></div>
+</main>
+
+<script>
+/* データは tools/build_viz.py が生成して埋め込む */
+const DATA = /*__DATA__*/null;
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+
+const CATS = [
+  { id: "all",   label: "すべて",       fam: "structure" },
+  { id: "core",  label: "本流・派生",   fam: "attention" },
+  { id: "prev",  label: "前駆・土台",   fam: "ff" },
+  { id: "comp",  label: "部品",         fam: "conv" },
+  { id: "apply", label: "比較・応用",   fam: "router" },
+  { id: "other", label: "後継・同作者", fam: "output" },
+];
+const CAT_BY_ID = Object.fromEntries(CATS.map(c => [c.id, c]));
+const MODEL_BY_ID = Object.fromEntries(DATA.models.map(m => [m.id, m]));
+const PAPERS = DATA.papers;
+
+const S = { q: "", cat: "all", model: "all", sort: "order", view: "card" };
+
+function matchPaper(p) {
+  if (S.cat !== "all" && p.cat !== S.cat) return false;
+  if (S.model !== "all" && !(p.models || []).includes(S.model)) return false;
+  if (S.q) {
+    const terms = S.q.toLowerCase().trim().split(/\s+/).filter(Boolean);
+    const hay = [
+      p.name, p.jaTitle, p.title, p.venue, p.role, p.authors, p.abstract, p.arxivId,
+      ...(p.models || []).map(id => MODEL_BY_ID[id]?.name || id)
+    ].join(" ").toLowerCase();
+    if (!terms.every(t => hay.includes(t))) return false;
+  }
+  return true;
+}
+
+function sortPapers(list) {
+  const a = [...list];
+  if (S.sort === "year_desc") a.sort((x, y) => (y.year - x.year) || (y.arxivId || "").localeCompare(x.arxivId || "") || (x.idx - y.idx));
+  else if (S.sort === "year_asc") a.sort((x, y) => (x.year - y.year) || (x.arxivId || "").localeCompare(y.arxivId || "") || (x.idx - y.idx));
+  else if (S.sort === "name") a.sort((x, y) => x.name.localeCompare(y.name, "ja"));
+  else a.sort((x, y) => x.idx - y.idx);
+  return a;
+}
+
+function modelChip(id) {
+  const m = MODEL_BY_ID[id];
+  if (!m) return "";
+  return `<a class="mchip fam-${m.fam}" href="index.html#${encodeURIComponent(id)}" title="系譜図で ${esc(m.name)} を開く">${esc(m.name)}</a>`;
+}
+
+function renderCats() {
+  const counts = { all: PAPERS.length };
+  PAPERS.forEach(p => { counts[p.cat] = (counts[p.cat] || 0) + 1; });
+  $("cat-pills").innerHTML = CATS.map(c =>
+    `<button type="button" class="cat-pill fam-${c.fam}${S.cat === c.id ? " active" : ""}" data-cat="${c.id}" role="tab">` +
+    (c.id !== "all" ? `<span class="cat-dot"></span>` : "") +
+    `${esc(c.label)} <span class="cnt">${counts[c.id] || 0}</span></button>`
+  ).join("");
+}
+
+function renderCards(list) {
+  return `<div class="grid">${list.map(p => {
+    const cat = CAT_BY_ID[p.cat] || CAT_BY_ID.other;
+    const chips = (p.models || []).map(modelChip).filter(Boolean).join("");
+    const absHtml = p.abstract
+      ? `<div class="abs-wrap"><p class="abs">${esc(p.abstract)}</p><button type="button" class="abs-toggle" data-toggle-abs>要約をすべて読む</button></div>`
+      : "";
+    const titleHref = p.html ? esc(p.html) : esc(p.arxiv);
+    const titleTarget = p.html ? "" : ' target="_blank" rel="noopener"';
+    const licBadge = p.license && p.license !== "arXiv"
+      ? `<a class="venue" href="${esc(p.licenseUrl)}" target="_blank" rel="noopener" style="text-decoration:none;color:var(--conv);border-color:color-mix(in srgb,var(--conv) 40%,transparent);background:var(--conv-soft)">${esc(p.license)}</a>`
+      : "";
+    const actionsHtml = p.html
+      ? `<a class="paper-btn" href="${esc(p.html)}">日本語訳を読む (HTML) →</a><a class="sub-link" href="${esc(p.arxiv)}" target="_blank" rel="noopener">arXiv ↗</a>`
+      : `<a class="paper-btn" href="${esc(p.arxiv)}" target="_blank" rel="noopener">arXiv で原文を見る ↗</a>`;
+    return `<article class="card">
+      <div class="card-top">
+        <span class="role-badge fam-${cat.fam}">${esc(p.role)}</span>
+        <span class="venue">${esc(p.venue)}</span>
+        ${licBadge}
+        ${p.arxivId ? `<a class="arxiv-id" href="${esc(p.arxiv)}" target="_blank" rel="noopener">arXiv:${esc(p.arxivId)}</a>` : ""}
+      </div>
+      <h2 class="card-title"><a href="${titleHref}"${titleTarget}><span class="card-short">${esc(p.name)}</span>${esc(p.jaTitle || p.title)}</a></h2>
+      <p class="en-title">${esc(p.title)}</p>
+      ${p.authors ? `<p class="authors" title="${esc(p.authors)}">${esc(p.authors)}</p>` : ""}
+      ${absHtml}
+      <div class="card-foot">
+        ${chips ? `<div class="chips"><span class="chips-lbl">関連モデル:</span>${chips}</div>` : ""}
+        <div class="actions">${actionsHtml}</div>
+      </div>
+    </article>`;
+  }).join("")}</div>`;
+}
+
+function renderTable(list) {
+  return `<div class="table-wrap"><table class="tbl">
+    <thead><tr><th>論文 / 学会</th><th>系譜上の位置</th><th>タイトル・リンク</th><th>関連モデル</th></tr></thead>
+    <tbody>${list.map(p => {
+      const cat = CAT_BY_ID[p.cat] || CAT_BY_ID.other;
+      const chips = (p.models || []).map(modelChip).filter(Boolean).join("");
+      const titleHref = p.html ? esc(p.html) : esc(p.arxiv);
+      const titleTarget = p.html ? "" : ' target="_blank" rel="noopener"';
+      const linksHtml = p.html
+        ? `<a class="paper-btn" href="${esc(p.html)}">日本語訳 →</a><a class="sub-link" href="${esc(p.arxiv)}" target="_blank" rel="noopener">arXiv:${esc(p.arxivId || "")}</a><span class="venue">${esc(p.license)}</span>`
+        : `<a class="paper-btn" href="${esc(p.arxiv)}" target="_blank" rel="noopener">arXiv:${esc(p.arxivId || "")} ↗</a>`;
+      return `<tr>
+        <td><div class="t-name">${esc(p.name)}</div><span class="venue" style="display:inline-block;margin-top:3px">${esc(p.venue)}</span></td>
+        <td><span class="role-badge fam-${cat.fam}">${esc(p.role)}</span></td>
+        <td>
+          <a class="t-title" href="${titleHref}"${titleTarget}>${esc(p.jaTitle || p.title)}</a>
+          <div class="t-en">${esc(p.title)}</div>
+          <div class="t-links">${linksHtml}</div>
+        </td>
+        <td><div class="chips">${chips}</div></td>
+      </tr>`;
+    }).join("")}</tbody>
+  </table></div>`;
+}
+
+function syncUrl() {
+  const u = new URLSearchParams();
+  if (S.q) u.set("q", S.q);
+  if (S.cat !== "all") u.set("cat", S.cat);
+  if (S.model !== "all") u.set("model", S.model);
+  if (S.sort !== "order") u.set("sort", S.sort);
+  if (S.view !== "card") u.set("view", S.view);
+  const qs = u.toString();
+  history.replaceState(null, "", qs ? "?" + qs : location.pathname);
+}
+
+function render() {
+  const filtered = sortPapers(PAPERS.filter(matchPaper));
+  $("count-pill").textContent = filtered.length === PAPERS.length ? `全 ${PAPERS.length} 本` : `${filtered.length} / ${PAPERS.length} 本`;
+  $("q-clear").hidden = !S.q;
+  $("reset-btn").hidden = !(S.q || S.cat !== "all" || S.model !== "all" || S.sort !== "order");
+  $("view-card").classList.toggle("active", S.view === "card");
+  $("view-table").classList.toggle("active", S.view === "table");
+  renderCats();
+  if (!filtered.length) {
+    $("list-root").innerHTML = `<div class="empty"><b>該当する論文がありません</b>検索語や絞り込み条件を変えてみてください。</div>`;
+  } else {
+    $("list-root").innerHTML = S.view === "table" ? renderTable(filtered) : renderCards(filtered);
+  }
+  syncUrl();
+}
+
+/* ---------- 初期化 ---------- */
+$("model-sel").innerHTML = `<option value="all">すべての関連モデル</option>` +
+  DATA.models.map(m => `<option value="${esc(m.id)}">${esc(m.name)}</option>`).join("");
+
+{
+  const u = new URLSearchParams(location.search);
+  if (u.get("q")) { S.q = u.get("q"); $("q").value = S.q; }
+  if (CAT_BY_ID[u.get("cat")]) S.cat = u.get("cat");
+  if (MODEL_BY_ID[u.get("model")]) { S.model = u.get("model"); $("model-sel").value = S.model; }
+  if (["order", "year_desc", "year_asc", "name"].includes(u.get("sort"))) { S.sort = u.get("sort"); $("sort-sel").value = S.sort; }
+  if (["card", "table"].includes(u.get("view"))) S.view = u.get("view");
+}
+
+$("q").addEventListener("input", e => { S.q = e.target.value; render(); });
+$("q-clear").addEventListener("click", () => { S.q = ""; $("q").value = ""; $("q").focus(); render(); });
+$("model-sel").addEventListener("change", e => { S.model = e.target.value; render(); });
+$("sort-sel").addEventListener("change", e => { S.sort = e.target.value; render(); });
+$("cat-pills").addEventListener("click", e => {
+  const b = e.target.closest("[data-cat]");
+  if (b) { S.cat = b.dataset.cat; render(); }
+});
+$("reset-btn").addEventListener("click", () => {
+  S.q = ""; S.cat = "all"; S.model = "all"; S.sort = "order";
+  $("q").value = ""; $("model-sel").value = "all"; $("sort-sel").value = "order";
+  render();
+});
+$("view-card").addEventListener("click", () => { S.view = "card"; render(); });
+$("view-table").addEventListener("click", () => { S.view = "table"; render(); });
+$("list-root").addEventListener("click", e => {
+  const b = e.target.closest("[data-toggle-abs]");
+  if (!b) return;
+  const p = b.previousElementSibling;
+  const open = p.classList.toggle("open");
+  b.textContent = open ? "要約を折りたたむ" : "要約をすべて読む";
+});
+document.addEventListener("keydown", e => {
+  if (e.key === "/" && !e.target.closest("input, select, textarea")) {
+    e.preventDefault();
+    $("q").focus();
+  }
+});
+
+render();
+</script>
+</body></html>

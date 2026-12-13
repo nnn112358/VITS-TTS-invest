@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VITS と Style-BERT-VITS2 による表現豊かな日本語キャラクター音声合成の比較評価</title>
+<script>
+window.MathJax = {
+  tex: {
+    inlineMath: [['$', '$'], ['\\(', '\\)']],
+    displayMath: [['$$', '$$'], ['\\[', '\\]']],
+    processEscapes: true
+  },
+  svg: { fontCache: 'global' }
+};
+</script>
+<script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js" id="MathJax-script" async></script>
+<link rel="stylesheet" href="../paper.css">
+<script src="../paper.js" defer></script>
+</head>
+<body data-paper="jchar_tts">
+<div class="layout">
+  <aside class="toc-aside" aria-label="目次"></aside>
+  <article class="paper-article">
+<header class="paper-header">
+<h1>VITS と Style-BERT-VITS2 による表現豊かな日本語キャラクター音声合成の比較評価</h1>
+<p class="paper-en-title">Comparative Evaluation of Expressive Japanese Character Text-to-Speech with VITS and Style-BERT-VITS2</p>
+<div class="authors">
+  <span class="name">Zackary Rackauckas</span> — <em>Columbia University, RoleGaku</em>、米国 ニューヨーク — zcr2105@columbia.edu<br>
+  <span class="name">Julia Hirschberg</span> — <em>Columbia University</em>、米国 ニューヨーク — julia@cs.columbia.edu
+</div>
+</header>
+
+<details class="toc-mobile"></details>
+
+<div class="abstract-box">
+<p><span class="label">概要(Abstract)</span>—表現豊かな日本語キャラクター音声の合成は、ピッチアクセントへの感受性とスタイルの可変性ゆえに固有の課題をもたらす。本論文では2 つのオープンソースの text-to-speech モデル——VITS と Style-BERT-VITS2 JP Extra(SBV2JE)——を、ドメイン内(in-domain)のキャラクター主導型日本語音声について実証的に評価する。</p>
+
+<p>3 つのキャラクター固有のデータセットを用い、自然性(mean opinion score および comparative mean opinion score)、明瞭性(word error rate)、話者一貫性(speaker consistency)の観点からモデルを評価する。SBV2JE は自然性において人間のグラウンドトゥルースに匹敵し(MOS 4.37 対 4.38)、より低い WER を達成し、CMOS においてわずかな選好を示す。ピッチアクセント制御と WavLM ベースの識別器によって強化された SBV2JE は、計算負荷が高いにもかかわらず、言語学習やキャラクター対話生成といった応用に有効であることが示される。</p>
+<p><span class="label">索引語(Index Terms)</span>—Expressive Text-to-Speech、Japanese Pitch-Accent Synthesis、Applied Machine Learning in Education</p>
+</div>
+
+<h2>I. 序論(INTRODUCTION)</h2>
+
+<p>キャラクター言語(character language)とは、ある架空のキャラクター、または架空のキャラクター群の原型(archetype)に固有の日本語の話し方のパターンを表す [1]。キャラクター言語からの音声合成は、特有の問題群を提示する。異なるキャラクター言語のサブセットは、ピッチアクセントのパターン(図 1 を参照)、発話速度、ポーズの頻度、文法、語彙が多様に異なる。ドメイン内言語からの音声合成は、正しい音素長(phoneme duration)、明瞭性、ピッチアクセントを備えた自然な音声を生成するシステムにおいて複雑さを生み出す。</p>
+
+<p>日本語そのものが、text-to-speech(TTS)モデルにとって最も難しい言語と考えられている。ピッチアクセントは文脈への感受性が非常に高く、周囲の語句に影響され、韻律的変動、音素長、キャラクター固有のリズムの正確なモデル化を要求する。</p>
+
+<p>キャラクター音声やアニメ音声の合成において VITS や Style-BERT-VITS2 のようなオープンソースモデルが広く採用されているにもかかわらず、表現豊かな日本語キャラクター音声に対するそれらの性能を比較する正式な評価は存在しない。本研究はドメイン内・キャラクター固有のデータセット上でこれらのモデルを比較する、初めての構造化された比較評価を提供する。各モデルは、そのキャラクターの音声データを用いてキャラクターごとにファインチューニングされており、一貫性と表現の忠実性が決定的に重要となる実世界の運用を反映している。本研究は新規のアーキテクチャを提案するものではないが、慎重に制御された条件下でモデルの挙動を評価・対比することにより、重要な実証的ギャップを埋めるものである。</p>
+
+<p>我々はアニメをテーマとした言語学習アプリケーションのチャットボットに日本語 text-to-speech システムを適用している [2]。したがって、TTS モデルの自然性と正確性は決定的に重要である。本論文では2 つのシステムに焦点を当てる:エンドツーエンドの Text-to-Speech のための敵対的学習を伴う変分推論(Variational Inference with adversarial learning for end-to-end Text-to-Speech, VITS)[3] と、Style 強化型 Bidirectional Encoder Representations from Transformers VITS2(Style-BERT-VITS2)[4] である。</p>
+
+<p>具体的にはこれらのシステムを調査して次の問いに答える:(1) Style-BERT-VITS2 はドメイン内のキャラクター言語に対して高精度な音声を生成するか? (2) 同じ生成タスクにおいて VITS は Style-BERT-VITS2 と比較してどうか?</p>
+
+<p>我々は Style-BERT-VITS2 を、人間のグラウンドトゥルースのベンチマークと比較した Mean Opinion Score(MOS)を用いて評価し、VITS と Style-BERT-VITS2 のモデルを Comparative Mean Opinion Score(CMOS)、話者内一貫性(intra-speaker consistency)、Word Error Rate(WER)を用いて比較する。これらの指標は、音声の自然性を主観的に測定し、一貫性と明瞭性を客観的に測定する。</p>
+
+<h2>II. 関連研究(RELATED WORK)</h2>
+
+<p>日本語はピッチアクセント言語であり、正しいピッチアクセントを合成することは現代の TTS モデルにおいても課題であることが示されている [5], [6]。ピッチアクセントは文脈への感受性が非常に高く、<em>連声(sandhi)</em>効果のような現象を通じて周囲の語句に影響される [7]。最近の研究では、ピッチアクセント予測を改善するための文脈的アプローチが探究されてきた。例えば、Hida ら(2022)は、明示的な形態論的特徴を BERT のような事前学習済み言語モデルと組み合わせることで、ピッチアクセント予測が大幅に向上することを示した [8]。同様に、PnG BERT のような事前学習済みモデルは、より良いピッチアクセント表現のために書記素(grapheme)と音素(phoneme)の情報を統合する点で有望性を示している [9]。</p>
+
+<p>Yasuda と Toda(2022)は、PnG BERT を声調予測タスクでファインチューニングすると、アクセントの正確性においてベースラインの Tacotron モデル [10] に対して顕著な改善が得られることを見出した [5]。しかし、Tacotron のようなエンドツーエンドモデルは、特に連声(accent <em>sandhi</em>)のような現象のために、ピッチアクセントの一貫性にしばしば苦戦する。Park ら(2022)は、これらの課題を強調し、エンドツーエンドシステムの限界に対処するためにマルチタスク学習に基づく統一的なアクセント推定フレームワークを提案した [11]。これらの知見は、洗練された言語学的・文脈的モデル化の重要性を強調している。</p>
+
+<p>正確な音素長予測は、自然な音声リズムと明瞭性を達成するために決定的に重要であり、特に発話スタイルやキャラクターの原型が可変性をもたらす日本語においてそうである。隠れマルコフモデル(Hidden Markov Models, HMMs)のような従来の継続長モデルは、OpenJTalk のようなパラメトリック合成システムで広く用いられてきた [12], [13]。FastSpeech2 のような現代的アプローチは、ピッチ、エネルギー、継続長の明示的制御のための分散予測器(variance predictor)を組み込むことでこれを改善している [14]。</p>
+
+<p>さらに、ベクトル量子化変分オートエンコーダ(vector-quantized variational autoencoder, VAE)を用いた潜在継続長モデル化技術は、継続長と音響特徴の同時最適化を可能にし、合成音声においてより自然なリズムとタイミングを実現する [15]。音素長を適応的に予測するこの能力は、誇張された韻律や独特な発話パターンがしばしば必要とされるキャラクター音声の合成にとって特に重要である。</p>
+
+<p>話者内一貫性(intra-speaker consistency)は、キャラクター言語合成における重要な課題である。なぜなら、それは TTS モデルが複数の音声サンプルにわたって話者のアイデンティティを確実に維持することを保証するからである。この一貫性により、音声は同一キャラクターに属するものとして明確に認識され続ける。これまでの取り組みは、発話間で一貫した話者アイデンティティを強制する話者一貫性損失(speaker consistency loss)[16] や、複数話者・ゼロショットのシナリオにおける話者類似性を改善するために非転写データを用いて話者埋め込みを整合させる敵対的学習アプローチ [17] のような手法を通じて、この課題に取り組んできた。</p>
+
+<p>さらに、自己教師あり話者埋め込みネットワークが TTS モデルと統合され、話者照合(speaker verification)を改善し、合成音声における一貫した話者アイデンティティを維持してきた [18]。より最近では、Stable-TTS [19] が、限られた、あるいはノイズの多いターゲットサンプルにおいても韻律と音色の一貫性を保証するために、事前韻律プロンプティング(prior prosody prompting)と事前保存損失(prior-preservation loss)を用いる話者適応フレームワークを導入した。事前学習データセットからの高品質な事前サンプルを活用することで、Stable-TTS は可変性と過学習の問題に対処し、特定のペルソナへの強固で一貫した聴覚的連想が不可欠であるキャラクター言語合成にとって特に価値あるものとなっている。</p>
+
+<p>キャラクター音声やアニメ音声の合成において VITS や Style-BERT-VITS2 のようなオープンソースモデルが広く採用されているにもかかわらず、表現豊かな日本語キャラクター音声に対するそれらの性能を比較する正式な評価は存在しない。本研究はドメイン内・キャラクター固有のデータセット上でこれらのモデルを比較する、初めての構造化された比較評価を提供する。各モデルは、そのキャラクターの音声データを用いてキャラクターごとにファインチューニングされており、一貫性と表現の忠実性が決定的に重要となる実世界の運用を反映している。</p>
+
+<h2>III. モデル(MODELS)</h2>
+
+<h3>A. VITS</h3>
+
+<p>VITS は音声信号の複雑な分布をモデル化するために、正規化フロー(normalizing flows)を伴う変分オートエンコーダ(variational autoencoder)を用いる単一段階(single-stage)の text-to-speech フレームワークである。事後エンコーダ(posterior encoder)がグラウンドトゥルース音声から音響特徴を抽出する一方で、事前エンコーダ(prior encoder)はテキスト入力(典型的には音素)を、正規化フローによって精緻化された潜在空間へと変換する。</p>
+
+<p>この精緻化された潜在表現は、その後、HiFi-GAN スタイルのデコーダに渡され、波形をエンドツーエンドで再構成する。VITS はフローベースの確率的継続長予測器(stochastic duration predictor)を用い、学習された確率分布を通じて音素長をモデル化し、頑健なアラインメントを可能にする。さらに、識別器(discriminator)ネットワークを通じて生成波形のリアリティを高めるために敵対的学習(adversarial training)が用いられる [3]。</p>
+
+<p>VITS を基盤として、後続の発展は自然性、効率性、表現力における限界に対処することを目指してきた。VITS2 は VITS の基礎的構成要素を保持しつつ、長期依存関係を捉えるために正規化フローに transformer ブロックを導入し、首尾一貫した表現豊かな音声の合成を強化した。確率的継続長予測器は敵対的学習で精緻化され、効率性と自然性が改善された [20]。さらに、VITS2 は正規化テキスト入力(normalized text inputs)の使用を可能にすることで音素変換への依存を減らし、完全なエンドツーエンド TTS システムに向けた重要な一歩を示した。</p>
+
+<p>fishaudio による BERT-VITS2 はテキスト処理に多言語 BERT エンコーダを統合することで VITS2 を拡張し、より豊かな文脈理解とテキストから意味へのマッピングの改善を可能にした [21]。この追加により、モデルは多様な言語的文脈を効果的に扱えるようになり、より表現豊かで自然な音声合成が実現した。BERT-VITS2 とは異なり、Style-BERT-VITS2 はスタイル埋め込み(style embeddings)を組み込んでおり、これにより細粒度の感情的・スタイル的制御が可能になる [22]。</p>
+
+<h3>B. Style-BERT-VITS2 JP Extra</h3>
+
+<p>litagin02 によって作成された Style-BERT-VITS2 JP Extra(SBV2JE)[22] は、日本語 TTS 合成の自然性、表現力、言語的精度を強化する。Style-BERT-VITS2 を基盤として、ネイティブのような日本語音声、特にピッチアクセントと音素タイミングの生成における課題に対処した。これを達成するために、800 時間の日本語専用事前学習データセットが、いくつかのアーキテクチャ変更とともに利用された。その変更には、自然性を高めるための WavLM ベースの識別器の追加や、音素間隔を安定化させるための継続長識別器(duration discriminator)の除去が含まれる。</p>
+
+<p>gin チャンネル(gin channels)パラメータを 256 から 512 に増やすことで、モデルの表現能力がさらに向上した [22]。スタイルベクトル(style vectors)を生成するために全結合層(fully connected layers)が用いられ、正確な感情変調が保証された。手動のピッチアクセント調整も導入され、ユーザーが生成音声の自然性をより大きく制御できるようになった [23]。これらの強化により、SBV2JE はキャラクター主導の音声や感情的に魅力的なストーリーテリングといった応用に特に有効となっている。</p>
+
+<p>SBV2JE の開発は、日本語 TTS 合成の課題を克服するための体系的アプローチを示している。PyOpenJTalk [12] を介した g2p(grapheme-to-phoneme、書記素から音素への)変換のような日本語固有の前処理手法を重視し、Contrastive Language-Audio Pretraining(CLAP)埋め込み [24] のような効果のない構成要素を除去することで、モデルは言語的正確性を優先している。この進展により、SBV2JE は、文化的・感情的な適応性を必要とする応用に向けた、高品質で表現豊かな自然な日本語音声合成の参照基準(reference standard)として確立される。</p>
+
+<figure>
+
+<img src="_page_2_Figure_0.jpeg" alt="図 1"><figcaption>図 1. 3 キャラクターの自己紹介発話(「X は Y です」)のピッチ(F0)輪郭。Hikari は上昇する輪郭の後に急峻な下降を示し、Saya は中程度の立ち上がりに続いて急な下降とその後の上昇–下降を示し、Kitsune は緩やかな下降の末に最終的な急降下で終わる。これらの差異は、各キャラクターの声が捉える明確な韻律パターンを際立たせている。</figcaption>
+</figure>
+
+<p>さらに、図 1 は SBV2JE がキャラクター言語におけるピッチのニュアンスを捉える能力を示している。図 1(a) は Hikari による自然な自己紹介の F0 輪郭、図 1(b) は Saya のもの、図 1(c) は Kitsune のものを示している。Hikari、Kitsune、Saya は第 IV 節で紹介される固有のキャラクターである。Hikari のピッチは低く始まり、文全体を通じて上昇し、大きな落ち込みを見せる前にピークに達して、ほぼ 550 Hz で終わることが見て取れる。一方、Saya のピッチは中程度(およそ 230 Hz)で始まり、文の途中で大きな下降を示し、その後大きく上昇してから下降し、ほぼ 200 Hz になる。最後に、Kitsune のピッチも中程度で始まり、1.2 秒まで緩やかに下降し、その後ピークに達して末尾で劇的に落ち込む。これらのパターンは、異なるキャラクター言語のセットと、生成音声における異なる声によって捉えられる異なるピッチを視覚的に表している。</p>
+
+<h2>IV. 手法(METHOD)</h2>
+
+<p>[2] に概説されているとおり、音声データは、GPT-4 によって生成されネイティブの日本語話者によって校正された台本を用いて、2 名のプロの日本人声優から収集され、言語的正確性と自然性が確保された。録音は、背景ノイズ、歪み、アーティファクトのない高品質な音声を生成する条件下で実施された。キャラクター Hikari は声優 1(Voice Actor 1)によって演じられ、Kitsune と Saya は声優 2(Voice Actor 2)によって演じられた。同じ声優を共有するにもかかわらず、Kitsune と Saya のキャラクターを区別するために、異なるイントネーションパターンと音素長が用いられた。データセットは、Hikari について約 10 分 17 秒、Kitsune について 15 分 3 秒、Saya について 15 分 4 秒の音声から構成された。</p>
+
+<p>3 つの VITS モデルが、vits-fast-finetuning リポジトリ [25] を用いてファインチューニングされた。それぞれは、中国語・日本語・英語の多言語合成をサポートする事前学習済みの vits-uma-genshin-honkai モデルから初期化された。ファインチューニングは、Hikari、Kitsune、Saya のそれぞれの音声データセットを用いて個別に実行された。前処理について:音声ファイルはまず Demucs を用いてデノイズされ、ボーカル成分を分離して背景ノイズを除去した。ステレオ音声はモノラルに変換され、すべての音声ファイルは torchaudio ライブラリを用いて統一されたサンプリングレートにリサンプリングされ、目標レートは設定で指定された。</p>
+
+<p>長い音声は、silero-vad(vilero-sad)による無音検出によって、より小さなセグメントに切り分けられた。書き起こしは Whisper-large ASR モデルを用いて生成され、非常に正確な多言語テキストアラインメントが得られた。これらの書き起こしは正規化・クリーニングされ、VITS 学習パイプラインに必要な構造へと整形された。メタデータは、音声ファイルのパス、話者 ID、言語 ID、音素列から構成された。アラインメント品質を維持するために、150 文字を超える書き起こしは除外された。各データセットには固有の話者 ID が割り当てられた。</p>
+
+<p>このキャラクターごとのファインチューニングアプローチは、表現豊かでキャラクター固有の言語に対するモデル性能を評価するために不可欠であった。各音声は固有の韻律、ピッチアクセントパターン、音素タイミングを示すため、複数キャラクターにわたって学習された単一モデルでは、キャラクター固有の表現力や話者一貫性を確実に捉えることができないからである。</p>
+
+<p>ファインチューニングのプロセスは、200 エポック、バッチサイズ 16、初期学習率 0.0002 で設定され、学習率はステップごとに 0.999875 の率で減衰した。Adam オプティマイザが <span class="math">β1 = 0.8</span>、<span class="math">β2 = 0.99</span>、<span class="math">$ϵ = 1 × 10^{-9}$</span> で用いられ、より高速な学習のために混合精度(fp16)が併用された。モデルアーキテクチャは、192 の隠れチャンネルを持つ 6 層の Transformer 層、ドロップアウト率 0.1、カーネルサイズ [16, 16, 4, 4] と初期チャンネル数 512 のアップサンプリングネットワークから構成された。これにより頑健な学習が確保され、Hikari、Kitsune、Saya の声質的・言語的スタイルに合わせた高品質で表現豊かな音声合成が可能となった。モデルは 40 GB の A100 GPU 上で学習された。</p>
+
+<p>加えて、3 つの SBV2JE モデルが公式リポジトリを用いてファインチューニングされた。同様の書き起こし・アラインメントのプロセスが適用され、音声データが切り分けられた後、Whisper-large を用いて書き起こされた。SBV2JE モデルを条件付けするための BERT ベースの特徴と中立的なスタイルベクトル(neutral style vector)を生成するために、2 つの別個の前処理パイプラインが用いられた。第 1 のパイプラインは、音素整合された BERT 埋め込みを生成するためにテキストと音声データを処理した。</p>
+
+<p>学習データセットと検証データセットは、音声パス、話者 ID、言語、テキスト、音素列、声調(tone)、語から音素へのアラインメントを含むメタデータで整形された。音素列と声調輪郭は数値表現に変換されて正規化され、音響モデルとのアラインメントを改善するためにオプションの空白トークンが挿入された。BERT 埋め込みは各書き起こしについて抽出され、.bert.pt ファイルとして保存された。これらの埋め込みは音素列の長さと一致することが確認され、不一致が生じた場合はファイルが再生成された。</p>
+
+<p>第 2 のパイプラインは、事前学習済みの Pyannote wespeaker-voxceleb-resnet34-LM モデル [26], [27] を用いて音声ファイルからスタイルベクトルを抽出した。スタイルベクトルは .npy ファイルとして保存され、その整合性は Not a Number(NaN)値が存在しないことを保証するために検証された。NaN 値を持つファイルは品質を維持するために学習データから除外された。最終的な学習データセットは、有効なスタイルベクトルを持つ音声ファイルから構成され、SBV2JE モデルへの頑健な条件付け入力が確保された。これらのパイプラインにより、Hikari、Kitsune、Saya について表現豊かでスタイル的に正確な音声出力の合成が可能となった。学習データセットは 10〜15 分の音声のみから構成されていたため、すべての音声が学習に用いられ、評価には音声は用いられなかった。</p>
+
+<p>Hikari のモデルは学習率 0.0001 で 200 エポック学習され、Kitsune と Saya のモデルはそれぞれ学習率 0.00005 で 400 エポック学習された。学習にはバッチサイズ 4 が用いられ、学習率はステップごとに 0.99996 の率で減衰した。モデルアーキテクチャは、192 の隠れチャンネルを持つ 6 層の Transformer 層、ドロップアウト率 0.1、カーネルサイズ [16,16,8,2,2] と初期チャンネル数 512 のアップサンプリングネットワークから構成された。メルスペクトログラム特徴は、128 のメルチャンネル、フィルタ長 2048、ホップ長 512、サンプリングレート 44,100 Hz で抽出された。話者条件付けには 512 の global information(GIN)チャンネルが用いられ、モデルは WavLM ベースの識別器を統合した。モデルは A4000 GPU 上で学習された。</p>
+
+<h2>V. 実験(EXPERIMENTS)</h2>
+
+<h3>A. Mean Opinion Score</h3>
+
+<p>我々はSBV2JE モデルがグラウンドトゥルースにどれだけ近いかを評価した。クラウドソーシングされた 11 名のネイティブ日本語話者が、それぞれ 60 の音声を聴き、1 から 5 のリッカート尺度(Likert scale)で評価を提供した。参加者は、発話の自然性、適切な音素長、イントネーションとピッチアクセントの正確性に基づいて評価するよう指示された。各モデルとグラウンドトゥルースについて同数の音声を確保し、語彙と文構造の十分なバリエーションを確保するために、音声は層化無作為抽出(random stratified sampling)によって選ばれた。</p>
+
+<table>
+<caption>表 I. TTS とグラウンドトゥルース音声の MOS 結果</caption>
+<thead>
+<tr><th>Speaker-Type(話者・種別)</th><th>MOS ± SD</th></tr>
+</thead>
+<tbody>
+<tr><td>Hikari (SBV2JE)</td><td>4.47 ± 0.68</td></tr>
+<tr><td>Hikari (GT)</td><td>4.76 ± 0.48</td></tr>
+<tr><td>Kitsune (SBV2JE)</td><td>4.40 ± 0.78</td></tr>
+<tr><td>Kitsune (GT)</td><td>4.14 ± 0.89</td></tr>
+<tr><td>Saya (SBV2JE)</td><td>4.24 ± 0.76</td></tr>
+<tr><td>Saya (GT)</td><td>4.24 ± 0.75</td></tr>
+<tr><td>Overall TTS(TTS 全体)</td><td>4.37 ± 0.74</td></tr>
+<tr><td>Overall GT(GT 全体)</td><td>4.38 ± 0.77</td></tr>
+</tbody>
+</table>
+
+<p>すべてのモデルが自然性の点でグラウンドトゥルースに匹敵する性能を示した。Hikari TTS は 4.47 ± 0.68 のスコアを達成し、そのグラウンドトゥルース(4.76 ± 0.48)に対してわずかに劣った。これは、評価者が概して Hikari について TTS 生成音声よりもグラウンドトゥルース音声をより自然と知覚したことを示している。逆に、Kitsune TTS はそのグラウンドトゥルースをわずかに上回り、スコアはそれぞれ 4.40 ± 0.78 と 4.14 ± 0.89 であった。これは、評価者が Kitsune について TTS 生成音声をグラウンドトゥルースよりも自然と感じたことを示唆しており、合成音声のある側面がグラウンドトゥルース録音の品質を上回ったことを示している。</p>
+
+<p>最後に、Saya TTS と Saya グラウンドトゥルースはほぼ同一であり、それぞれ 4.24 ± 0.76 と 4.24 ± 0.75 のスコアを得て、知覚される自然性において同等であることを示唆した。Kitsune グラウンドトゥルースは、プロの声優によって録音されたにもかかわらず、最も高い変動性(±0.89)を示した。これは評価者の知覚における主観的差異を際立たせた。さらに、TTS 全体のスコア(4.37 ± 0.74)はグラウンドトゥルース全体のスコア(4.38 ± 0.77)とほぼ同一であった。集計された評価データに対する両側対応のある t 検定(two-tailed, paired t-test)は <span class="math">p ≈ 0.91</span> という有意でない結果をもたらし、ネイティブ話者が SBV2JE 音声とグラウンドトゥルース録音の間で自然性に統計的に有意な差を知覚しなかったことを示した。</p>
+
+<h3>B. Comparative Mean Opinion Score</h3>
+
+<p>VITS と SBV2JE の間の人間の選好の差を評価するために、我々は 5 名のネイティブ日本語話者を評価者として Comparative Mean Opinion Score を用いた。評価者は、同じテキストを用いて生成された 2 つの音声(1 つは VITS から、もう 1 つは SBV2JE から)を提示され、-3(2 番目のモデルを非常に好む)から 3(1 番目のモデルを非常に好む)の尺度で選好を評価するよう求められた。話者に加えて、提示されるモデルの位置はランダム化された。各話者から 10 の音声が用いられ、合計 150 の評価が得られた。</p>
+
+<table>
+<caption>表 II. TTS モデルの CMOS 結果</caption>
+<thead>
+<tr><th>Speaker(話者)</th><th>CMOS</th></tr>
+</thead>
+<tbody>
+<tr><td>Hikari</td><td>-0.12</td></tr>
+<tr><td>Saya</td><td>-0.06</td></tr>
+<tr><td>Kitsune</td><td>-0.03</td></tr>
+<tr><td>Overall(全体)</td><td>-0.06</td></tr>
+</tbody>
+</table>
+
+<p>Comparative Mean Opinion Score の分析は、SBV2JE が VITS よりもわずかに好まれたことを示し、全体の CMOS は -0.06 であった。個々のキャラクターを評価すると、Hikari は -0.12、Saya は -0.06、Kitsune は -0.03 の CMOS を示し、いずれも SBV2JE を支持した。これらの結果は両モデルが同等の性能を示しつつも、評価されたキャラクター全体にわたって SBV2JE が知覚品質においてわずかな優位性を持っていたことを示唆している。</p>
+
+<h3>C. 話者内一貫性(Intra-Speaker Consistency)</h3>
+
+<p>我々は事前学習済みの Resemblyzer モデル [28] によって生成された話者埋め込み(speaker embeddings)を活用して話者内類似度を計算した。音声ファイルは話者とモデルごとにグループ化され、各ファイルは話者のアイデンティティを表す埋め込みを抽出するために処理された。各話者・モデルのペアについて、すべての埋め込みのペア間のコサイン類似度(cosine similarity)を計算し、これによりモデルが複数の音声サンプルにわたって同一話者のアイデンティティをどれだけ一貫して維持するかを定量化した。各話者・モデルのペアの平均類似度スコアが計算され、これらのスコアはさらに話者とモデルごとにグループ化され、傾向が評価された。このアプローチは各 TTS モデルが話者一貫性をどれだけよく保持するかの頑健な尺度を提供した。</p>
+
+<table>
+<caption>表 III. TTS モデルの話者内類似度スコア</caption>
+<thead>
+<tr><th>Speaker-Model(話者・モデル)</th><th>Similarity Score(類似度スコア)</th></tr>
+</thead>
+<tbody>
+<tr><td>Hikari (VITS)</td><td>0.96</td></tr>
+<tr><td>Saya (VITS)</td><td>0.96</td></tr>
+<tr><td>Hikari (SBV2JE)</td><td>0.96</td></tr>
+<tr><td>Kitsune (VITS)</td><td>0.97</td></tr>
+<tr><td>Kitsune (SBV2JE)</td><td>0.97</td></tr>
+<tr><td>Saya (SBV2JE)</td><td>0.96</td></tr>
+<tr><th>Grouped by Speaker(話者別)</th><th>Average Similarity(平均類似度)</th></tr>
+<tr><td>Hikari</td><td>0.96</td></tr>
+<tr><td>Saya</td><td>0.96</td></tr>
+<tr><td>Kitsune</td><td>0.97</td></tr>
+<tr><th>Grouped by Model(モデル別)</th><th>Average Similarity(平均類似度)</th></tr>
+<tr><td>VITS</td><td>0.96</td></tr>
+<tr><td>SBV2JE</td><td>0.96</td></tr>
+</tbody>
+</table>
+
+<p>VITS モデルと SBV2JE モデルの双方が、すべての話者にわたって高い話者内一貫性を達成し、すべてのケースで類似度スコアが 95% を超えた。話者の中では、Kitsune が最も高い平均類似度スコア(97.05%)を示し、モデルがこの話者のアイデンティティを特にうまく扱ったことを示している。対照的に、Saya はわずかに低い一貫性(95.78%)を示し、この話者のアイデンティティを維持することがモデルにとってより困難であったことを示唆している。モデル別にグループ化すると、VITS が SBV2JE をわずかに上回った(96.43% 対 96.24%)が、その差はごくわずかであった。これらの結果は話者やモデル間でわずかな変動があるのみで、話者アイデンティティを保持する両モデルの頑健性を際立たせた。この強い性能は、言語学習のためのキャラクター主導型 TTS システムのように、一貫した話者表現が不可欠な実世界の応用にとって心強いものである。さらなる分析では、話者特性の差異がどのように変動性に寄与しうるかを探究できるだろう。</p>
+
+<h3>D. Word Error Rate</h3>
+
+<p>我々は生成音声を対応するグラウンドトゥルーステキストと比較することで明瞭性を評価するために Word Error Rate を計算した。まず、より良い文脈のためのシードプロンプトで初期化した Faster-Whisper ASR モデル [29] を用いて音声ファイルを書き起こした。言語的正確性を確保するために、日本語形態素解析器(Japanese morphological analyzer)である Sudachi [30] を用いて、書き起こしとグラウンドトゥルーステキストの双方をトークン化した。</p>
+
+<p>各書き起こしについて、Levenshtein 類似度マッチング(Levenshtein similarity matching)を用いて最も関連性の高いグラウンドトゥルースの行を特定し、音声内容とグラウンドトゥルースの間にわずかな差異が存在する場合でも公平な比較を確保した。最後に、トークン化された書き起こしと一致したグラウンドトゥルースの間の語レベルの誤り(挿入、削除、置換)の割合を測定することで WER を計算した。この方法論は、実世界の ASR システムを通じて処理した際に TTS 出力がどれだけ明瞭で正確であるかの頑健な評価を提供した。</p>
+
+<table>
+<caption>表 IV. Word Error Rate の比較</caption>
+<thead>
+<tr><th>Speaker-Model(話者・モデル)</th><th>WER (Mean ± SD)</th></tr>
+</thead>
+<tbody>
+<tr><td>Hikari (VITS)</td><td>0.03 ± 0.03</td></tr>
+<tr><td>Hikari (SBV2JE)</td><td>0.03 ± 0.02</td></tr>
+<tr><td>Saya (VITS)</td><td>0.08 ± 0.05</td></tr>
+<tr><td>Saya (SBV2JE)</td><td>0.08 ± 0.07</td></tr>
+<tr><td>Kitsune (VITS)</td><td>0.03 ± 0.04</td></tr>
+<tr><td>Kitsune (SBV2JE)</td><td>0.02 ± 0.02</td></tr>
+<tr><th>Grouped by Model(モデル別)</th><th>Average WER(平均 WER)</th></tr>
+<tr><td>VITS</td><td>0.05 ± 0.04</td></tr>
+<tr><td>SBV2JE</td><td>0.04 ± 0.04</td></tr>
+</tbody>
+</table>
+
+<p>VITS モデルと SBV2JE モデルの双方が、すべての話者にわたって高い明瞭性を達成し、一貫して低い WER 値を示した。Kitsune が最良の性能を示し、SBV2JE が最も低い WER(0.02)を達成した一方、Saya は両モデルで最も高い WER(0.08)を示した。モデル別にグループ化すると、SBV2JE が全体の WER で VITS をわずかに上回り(0.04 対 0.05)、変動性は同等であった。これらの結果は両モデルの信頼性を際立たせ、SBV2JE はわずかに大きな一貫性を提供し、言語学習におけるキャラクター主導型 TTS 応用に十分適していることを示した。</p>
+
+<h2>VI. 考察(DISCUSSION)</h2>
+
+<p>我々の実験は、SBV2JE が非常に自然で明瞭な日本語 TTS モデルであることを確認し、WER と CMOS において VITS に対するわずかながらも意味のある改善を達成した。これらの利得は、音素間隔を安定化させてより滑らかな音声を実現する継続長識別器の除去や、韻律的ニュアンスと表現力を高める WavLM ベースの識別器の統合といった、主要なアーキテクチャ変更に由来する。日本語固有の課題に合わせて調整された SBV2JE は、ピッチアクセント調整と g2p 変換を組み込む一方で、CLAP 埋め込みのような効果のない構成要素を除去することでアーキテクチャを合理化しており、TTS 品質の向上におけるドメイン固有の最適化の価値を強調している。</p>
+
+<p>これらの改善により SBV2JE はキャラクター主導の対話エージェントや言語学習応用に十分適したものとなっているが、本モデルはストーリーテリング、アニメのボイスオーバー、パーソナライズされた音声アシスタント、その他自然性と表現力が決定的に重要なあらゆる応用に適用できる。</p>
+
+<p>アニメに焦点を当てた言語学習ツールでの利用に加えて、VITS や Style-BERT-VITS2 のような表現豊かな TTS モデルは、感情的なニュアンスが説得力のある物語を届ける上で鍵となるライブストーリーテリングにも十分適している。我々の研究は日本語に焦点を当てているが、両モデルは英語と中国語もサポートしており、これらの言語にまたがる音声翻訳やコードスイッチング(code-switching)といった言語横断的な応用への扉を開く。これらのモデルは、モバイルやエッジデバイス向けのバックエンド API としても展開でき、プラットフォーム横断的な実用性を広げる。最後に、音声合成はモノのインターネット(Internet of Things, IoT)[31] やパーソナライズされた音声支援を通じてユーザーをつなぐ。</p>
+
+<p>しかしながら、考慮すべき限界がある。例えば、SBV2JE はモデルの複雑さと計算効率の間のトレードオフを呈する。モデルの強化は測定可能な利得をもたらすものの、より高い gin チャンネル値や WavLM ベースの識別器など、そのアーキテクチャに伴う計算コストの増大は、リソースが制約されたデバイスへの展開において課題となりうる。</p>
+
+<p>本研究では検証されていないものの、スタイル要素に対するモデルの制御は、インタラクティブなプラットフォームにおいてより適応的で魅力的なユーザー体験への機会を開きうる。これらのスタイル要素は、細粒度の感情制御、リアルタイムの対話的適応、言語横断的な表現豊かな合成、言語学習者向けのパーソナライズされた音声指導、そして十分に表現されていないキャラクター音声のための低リソースのスタイル転移(low-resource style transfer)といった将来の研究を開くものである。</p>
+
+<p>我々の研究は、キャラクターごとの小規模なデータセット、限られた数のキャラクターと評価者、そして SBV2JE リポジトリが利用可能なすべての音声を学習に用いていることによって制約されている。これらの要因は一般化と効率分析を制限するものの、我々の評価は生成音声の知覚的判断に焦点を当てており、より広範な検証は将来の研究に委ねられる。</p>
+
+<p>これらの結果は、特にキャラクターのアイデンティティとピッチの正確性が不可欠な場合における、実世界の表現豊かな日本語 TTS システムにとっての SBV2JE の実用的な利点を際立たせている。</p>
+
+<h2>VII. 結論(CONCLUSION)</h2>
+
+<p>SBV2JE は、自然性、明瞭性、表現力のバランスを取りながら、日本語 TTS のキャラクター言語合成における重要な進歩を表している。言語的なニュアンスに対処し、革新的なアーキテクチャ変更を活用することで、キャラクター主導の音声合成と言語学習の参照基準を確立している。将来の研究は、その一般化を精緻化し、新たなユースケースを探究し、その展開を最適化して多様な応用にわたる影響を最大化することを目指すべきである。</p>
+
+<h2>謝辞(ACKNOWLEDGMENTS)</h2>
+
+<p class="ack">本研究は主著者の Columbia University における学術上の責務とは独立して開始され、大学のリソースを使用することなく実施された。</p>
+
+<h2>REFERENCES</h2>
+
+<div class="references">
+<ol>
+<li>S. Kinsui and H. Yamakido, "Role language and character language," <em>Acta Linguistica Asiatica</em>, vol. 5, p. 29, 12 2015.</li>
+<li>Z. Rackauckas, "Voiced character language chatbots for japanese learning," in <em>JALTCALL 2024 Conference</em>. Meijo University Nagoya Dome Campus, Nagoya, Japan: The Japan Association for Language Teaching, May 2024, practice-based Presentation, May 18, 2024, 2:20 PM (Asia/Tokyo timezone), DN 413 (North Building). [Online]. Available: https://events.jalt.org/event/1/contributions/164/contribution.pdf</li>
+<li>J. Kim, J. Kong, and J. Son, "Conditional variational autoencoder with adversarial learning for end-to-end text-to-speech," in <em>Proceedings of the 38th International Conference on Machine Learning</em>, ser. Proceedings of Machine Learning Research, M. Meila and T. Zhang, Eds., vol. 139. PMLR, 18–24 Jul 2021, pp. 5530–5540. [Online]. Available: https://proceedings.mlr.press/v139/kim21f.html</li>
+<li>litagin02, "Style-bert-vits2," https://github.com/litagin02/Style-Bert-VITS2, 2024, accessed: 2025-01-22.</li>
+<li>Y. Yasuda and T. Toda, "Investigation of japanese png bert language model in text-to-speech synthesis for pitch accent language," <em>IEEE Journal of Selected Topics in Signal Processing</em>, vol. 16, no. 6, p. 1319–1328, Oct. 2022. [Online]. Available: http://dx.doi.org/10.1109/JSTSP.2022.3190672</li>
+<li>D. Xin, S. Adavanne, F. Ang, A. Kulkarni, S. Takamichi, and H. Saruwatari, "Improving speech prosody of audiobook text-to-speech synthesis with acoustic and textual contexts," 2022. [Online]. Available: https://arxiv.org/abs/2211.02336</li>
+<li>A. Ito and Y. Hirose, "Sandhi-based predictability of pitch accent facilitates word recognition in kansai japanese speakers," <em>Quarterly Journal of Experimental Psychology</em>, vol. 78, no. 1, pp. 203–216, 2025. [Online]. Available: https://doi.org/10.1177/17470218241237219</li>
+<li>R. Hida, M. Hamada, C. Kamada, E. Tsunoo, T. Sekiya, and T. Kumakura, "Polyphone disambiguation and accent prediction using pretrained language models in japanese tts front-end," in <em>ICASSP 2022 - 2022 IEEE International Conference on Acoustics, Speech and Signal Processing (ICASSP)</em>, 2022, pp. 7132–7136.</li>
+<li>Y. Jia, H. Zen, J. Shen, Y. Zhang, and Y. Wu, "Png bert: Augmented bert on phonemes and graphemes for neural tts," in <em>Proceedings of Interspeech 2021</em>, 2021, pp. 151–155.</li>
+<li>Y. Wang, R. Skerry-Ryan, D. Stanton, Y. Wu, R. Weiss, N. Jaitly, Z. Yang, Y. Xiao, Z. Chen, S. Bengio, Q. Le, Y. Agiomyrgiannakis, R. Clark, and R. Saurous, "Tacotron: Towards end-to-end speech synthesis," in <em>Proceedings of Interspeech 2017</em>, 2017, pp. 4006–4010.</li>
+<li>B. Park, R. Yamamoto, and K. Tachibana, "A unified accent estimation method based on multi-task learning for japanese text-to-speech," in <em>Interspeech 2022</em>, 2022, pp. 1931–1935.</li>
+<li>r9y9, "pyopenjtalk: A python wrapper for open jtalk," https://github.com/r9y9/pyopenjtalk, 2018, accessed: 2025-01-22.</li>
+<li>H. Zen, T. Nose, J. Yamagishi, S. Sako, T. Masuko, A. Black, and K. Tokuda, "The hmm-based speech synthesis system (hts) version 2.0," in <em>Proceedings of the 6th ISCA Workshop on Speech Synthesis (SSW 6)</em>, 2007, pp. 294–299.</li>
+<li>Y. Ren, C. Hu, X. Tan, T. Qin, S. Zhao, Z. Zhao, and T.-Y. Liu, "Fastspeech 2: Fast and high-quality end-to-end text to speech," 2022. [Online]. Available: https://arxiv.org/abs/2006.04558</li>
+<li>Y. Yasuda, X. Wang, and J. Yamagishd, "End-to-end text-to-speech using latent duration based on vq-vae," in <em>ICASSP 2021 - 2021 IEEE International Conference on Acoustics, Speech and Signal Processing (ICASSP)</em>, 2021, pp. 5694–5698.</li>
+<li>N. Makishima, S. Suzuki, A. Ando, and R. Masumura, "Speaker consistency loss and step-wise optimization for semi-supervised joint training of tts and asr using unpaired text data," in <em>Proceedings of Interspeech 2022</em>, 2022, pp. 526–530.</li>
+<li>B. J. Choi, M. Jeong, M. Kim, S. H. Mun, and N. S. Kim, "Adversarial speaker-consistency learning using untranscribed speech data for zeroshot multi-speaker text-to-speech," in <em>Proceedings of the 2022 APSIPA Annual Summit and Conference</em>. Chiang Mai, Thailand: APSIPA, 2022, pp. 7–10 November.</li>
+<li>J. Cho, P. Zelasko, J. Villalba, S. Watanabe, and N. Dehak, "Learning speaker embedding from text-to-speech," in <em>Proceedings of Interspeech 2020</em>, 2020, pp. 3256–3260.</li>
+<li>W. Han, M. Kang, C. Kim, and E. Yang, "Stable-tts: Stable speaker-adaptive text-to-speech synthesis via prosody prompting," 2024. [Online]. Available: https://arxiv.org/abs/2412.20155</li>
+<li>J. Kong, J. Park, B. Kim, J. Kim, D. Kong, and S. Kim, "Vits2: Improving quality and efficiency of single-stage text-to-speech with adversarial learning and architecture design," in <em>Proceedings of Interspeech 2023</em>, 2023, pp. 4374–4378.</li>
+<li>fishaudio, "Bert-vits2," https://github.com/fishaudio/Bert-VITS2, 2024, accessed 2025-01-22.</li>
+<li>litagin, "(style-)bert-vits2 jp-extra (日本語特化版)について," https://zenn.dev/articles/style-bert-vits2-jp-extra, February 2024, published on 2024/02/05, accessed 2024/02/14.</li>
+<li>——, "(style-)bert-vits2の仕組み・構造と、バージョンによる違いについて," https://zenn.dev/articles/style-bert-vits2, December 2023, published on 2023/12/30, accessed 2025-02-14.</li>
+<li>B. Elizalde, S. Deshmukh, M. A. Ismail, and H. Wang, "Clap: Learning audio concepts from natural language supervision," 2022. [Online]. Available: https://arxiv.org/abs/2206.04769</li>
+<li>Plachtaa, "Vits fast fine-tuning," https://github.com/Plachtaa/VITS-fast-fine-tuning/tree/main, 2024, accessed: 2025-01-22.</li>
+<li>H. Wang, C. Liang, S. Wang, Z. Chen, B. Zhang, X. Xiang, Y. Deng, and Y. Qian, "Wespeaker: A research and production oriented speaker embedding learning toolkit," in <em>ICASSP 2023, IEEE International Conference on Acoustics, Speech and Signal Processing (ICASSP)</em>. IEEE, 2023, pp. 1–5.</li>
+<li>H. Bredin, "pyannote.audio 2.1 speaker diarization pipeline: principle, benchmark, and recipe," in <em>Proc. INTERSPEECH 2023</em>, 2023, pp. 1983–1987.</li>
+<li>C. Jemine and contributors, "Resemblyzer: Open-source voice encoder," https://github.com/resemble-ai/Resemblyzer, 2019, accessed: 2025-09-04.</li>
+<li>G. Klein, M. Ashraf, and contributors, "faster-whisper: Efficient whisper implementation with ctranslate2," https://github.com/SYSTRAN/faster-whisper, 2023, accessed: 2025-09-04.</li>
+<li>K. Takaoka, S. Hisamoto, N. Kawahara, M. Sakamoto, Y. Uchida, and Y. Matsumoto, "Sudachi: a japanese tokenizer for business," in <em>Proceedings of the Eleventh International Conference on Language Resources and Evaluation (LREC 2018)</em>, N. C. C. chair), K. Choukri, C. Cieri, T. Declerck, S. Goggi, K. Hasida, H. Isahara, B. Maegaard, J. Mariani, H. Mazo, A. Moreno, J. Odijk, S. Piperidis, and T. Tokunaga, Eds. Paris, France: European Language Resources Association (ELRA), may 2018.</li>
+<li>W. Zhao and Z. Yang, "An emotion speech synthesis method based on vits," <em>Applied Sciences</em>, vol. 13, no. 4, p. 2225, 2023. [Online]. Available: https://doi.org/10.3390/app13042225</li>
+</ol>
+</div>
+  </article>
+</div>
+</body>
+</html>

@@ -1,0 +1,421 @@
+{
+  "table_of_contents": [
+    {
+      "title": "A MULTI-SPEAKER MULTI-LINGUAL VOICE CLONING SYSTEM BASED ON VITS2 FOR\nLIMMITS 2024 CHALLENGE",
+      "heading_level": null,
+      "page_id": 0,
+      "polygon": [
+        [
+          57.375,
+          96.29296875
+        ],
+        [
+          554.3878173828125,
+          96.29296875
+        ],
+        [
+          554.3878173828125,
+          122.600341796875
+        ],
+        [
+          57.375,
+          122.600341796875
+        ]
+      ]
+    },
+    {
+      "title": "ABSTRACT",
+      "heading_level": null,
+      "page_id": 0,
+      "polygon": [
+        [
+          147.322265625,
+          249.8203125
+        ],
+        [
+          203.1643829345703,
+          249.8203125
+        ],
+        [
+          203.1643829345703,
+          259.820068359375
+        ],
+        [
+          147.322265625,
+          259.820068359375
+        ]
+      ]
+    },
+    {
+      "title": "1. INTRODUCTION",
+      "heading_level": null,
+      "page_id": 0,
+      "polygon": [
+        [
+          129.392578125,
+          503.12109375
+        ],
+        [
+          222.7404022216797,
+          503.12109375
+        ],
+        [
+          222.7404022216797,
+          514.8248596191406
+        ],
+        [
+          129.392578125,
+          514.8248596191406
+        ]
+      ]
+    },
+    {
+      "title": "2. SYSTEM DESCRIPTION",
+      "heading_level": null,
+      "page_id": 0,
+      "polygon": [
+        [
+          374.05401611328125,
+          505.9083251953125
+        ],
+        [
+          500.150634765625,
+          505.9083251953125
+        ],
+        [
+          500.150634765625,
+          515.8709106445312
+        ],
+        [
+          374.05401611328125,
+          515.8709106445312
+        ]
+      ]
+    },
+    {
+      "title": "2.1. Text preprocessing",
+      "heading_level": null,
+      "page_id": 0,
+      "polygon": [
+        [
+          314.96484375,
+          527.87109375
+        ],
+        [
+          416.56640625,
+          527.87109375
+        ],
+        [
+          416.56640625,
+          538.4559173583984
+        ],
+        [
+          314.96484375,
+          538.4559173583984
+        ]
+      ]
+    },
+    {
+      "title": "2.2. Model Architecture",
+      "heading_level": null,
+      "page_id": 0,
+      "polygon": [
+        [
+          315.2130126953125,
+          670.18359375
+        ],
+        [
+          421.048828125,
+          670.18359375
+        ],
+        [
+          421.048828125,
+          680.5419158935547
+        ],
+        [
+          315.2130126953125,
+          680.5419158935547
+        ]
+      ]
+    },
+    {
+      "title": "2.3. Model Training",
+      "heading_level": null,
+      "page_id": 1,
+      "polygon": [
+        [
+          52.5,
+          567.0
+        ],
+        [
+          143.25,
+          567.0
+        ],
+        [
+          143.25,
+          576.75
+        ],
+        [
+          52.5,
+          576.75
+        ]
+      ]
+    },
+    {
+      "title": "2.3.1. Pre-training",
+      "heading_level": null,
+      "page_id": 1,
+      "polygon": [
+        [
+          52.5,
+          586.5
+        ],
+        [
+          132.75,
+          586.5
+        ],
+        [
+          132.75,
+          595.5
+        ],
+        [
+          52.5,
+          595.5
+        ]
+      ]
+    },
+    {
+      "title": "2.3.2. Fine-tuning",
+      "heading_level": null,
+      "page_id": 1,
+      "polygon": [
+        [
+          52.5,
+          669.75
+        ],
+        [
+          130.5,
+          669.75
+        ],
+        [
+          130.5,
+          679.5
+        ],
+        [
+          52.5,
+          679.5
+        ]
+      ]
+    },
+    {
+      "title": "3. RESULTS",
+      "heading_level": null,
+      "page_id": 1,
+      "polygon": [
+        [
+          406.5,
+          124.91015625
+        ],
+        [
+          466.5,
+          124.91015625
+        ],
+        [
+          466.5,
+          133.5
+        ],
+        [
+          406.5,
+          133.5
+        ]
+      ]
+    },
+    {
+      "title": "4. CONCLUSION",
+      "heading_level": null,
+      "page_id": 1,
+      "polygon": [
+        [
+          394.453125,
+          361.5
+        ],
+        [
+          477.75,
+          361.5
+        ],
+        [
+          477.75,
+          370.5
+        ],
+        [
+          394.453125,
+          370.5
+        ]
+      ]
+    },
+    {
+      "title": "5. REFERENCES",
+      "heading_level": null,
+      "page_id": 1,
+      "polygon": [
+        [
+          395.25,
+          483.0
+        ],
+        [
+          477.75,
+          483.0
+        ],
+        [
+          477.75,
+          493.06640625
+        ],
+        [
+          395.25,
+          493.06640625
+        ]
+      ]
+    }
+  ],
+  "page_stats": [
+    {
+      "page_id": 0,
+      "text_extraction_method": "pdftext",
+      "block_counts": [
+        [
+          "Span",
+          181
+        ],
+        [
+          "Line",
+          86
+        ],
+        [
+          "Text",
+          10
+        ],
+        [
+          "SectionHeader",
+          6
+        ],
+        [
+          "PageHeader",
+          1
+        ],
+        [
+          "Footnote",
+          1
+        ]
+      ],
+      "block_metadata": {
+        "llm_request_count": 0,
+        "llm_error_count": 0,
+        "llm_tokens_used": 0,
+        "previous_text": "",
+        "previous_type": "",
+        "previous_order": 0
+      }
+    },
+    {
+      "page_id": 1,
+      "text_extraction_method": "surya",
+      "block_counts": [
+        [
+          "Line",
+          97
+        ],
+        [
+          "Span",
+          24
+        ],
+        [
+          "TableCell",
+          18
+        ],
+        [
+          "Text",
+          6
+        ],
+        [
+          "SectionHeader",
+          6
+        ],
+        [
+          "ListItem",
+          3
+        ],
+        [
+          "Reference",
+          3
+        ],
+        [
+          "Caption",
+          2
+        ],
+        [
+          "Figure",
+          1
+        ],
+        [
+          "Table",
+          1
+        ],
+        [
+          "FigureGroup",
+          1
+        ],
+        [
+          "TableGroup",
+          1
+        ],
+        [
+          "ListGroup",
+          1
+        ]
+      ],
+      "block_metadata": {
+        "llm_request_count": 0,
+        "llm_error_count": 0,
+        "llm_tokens_used": 0,
+        "previous_text": "",
+        "previous_type": "",
+        "previous_order": 0
+      }
+    },
+    {
+      "page_id": 2,
+      "text_extraction_method": "pdftext",
+      "block_counts": [
+        [
+          "Span",
+          28
+        ],
+        [
+          "Line",
+          12
+        ],
+        [
+          "ListItem",
+          3
+        ],
+        [
+          "Reference",
+          2
+        ],
+        [
+          "ListGroup",
+          1
+        ]
+      ],
+      "block_metadata": {
+        "llm_request_count": 0,
+        "llm_error_count": 0,
+        "llm_tokens_used": 0,
+        "previous_text": "",
+        "previous_type": "",
+        "previous_order": 0
+      }
+    }
+  ],
+  "debug_data_path": "debug_data/limmits2024_vits2_2406.17801"
+}

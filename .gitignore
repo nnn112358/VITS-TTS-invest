@@ -1,0 +1,17 @@
+# 大容量ファイル（学習済み重み・外部リポジトリ・トレースバイナリ）を除外
+weights/
+
+# 外部リポジトリの clone（一覧メモ REPOS.md のみ追跡）
+repos/*
+!repos/REPOS.md
+
+# トレース生成物・音声サンプル
+tools/*_values.bin
+tools/*_trace.json
+tools/*.wav
+
+# Python / OS 一時ファイル
+__pycache__/
+*.py[cod]
+.venv/
+.DS_Store
