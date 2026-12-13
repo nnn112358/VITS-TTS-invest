@@ -18,76 +18,226 @@ window.MathJax = {
 <link rel="stylesheet" href="../paper.css">
 <script src="../paper.js" defer></script>
 <style>
-.flow-diagram {
-  display: flex;
-  flex-direction: column;
+/* ---- 読みやすさ向上用の追加コンポーネント ---- */
+.kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
   gap: 10px;
-  align-items: center;
-  padding: 10px 6px;
-  overflow-x: auto;
+  margin: 16px 0 20px;
 }
-.flow-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
+.kpi-card {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 12px 14px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
 }
-.flow-box {
-  border: 1.5px solid var(--rule);
-  border-radius: 6px;
-  padding: 6px 10px;
-  background: var(--op);
+.kpi-card.accent {
+  border-color: color-mix(in srgb, var(--svg-teal) 45%, var(--line));
+  background: var(--svg-teal-bg);
+}
+.kpi-label {
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: var(--muted);
+  margin-bottom: 2px;
+}
+.kpi-val {
+  font: 800 1.25rem/1.25 var(--mono);
   color: var(--fg);
-  font-size: 0.86rem;
+}
+.kpi-card.accent .kpi-val { color: var(--svg-teal); }
+.kpi-sub {
+  font-size: 0.76rem;
+  color: var(--muted);
+  margin-top: 3px;
   line-height: 1.4;
-  white-space: nowrap;
 }
-.flow-arrow {
+
+.tldr-box {
+  border: 1px solid color-mix(in srgb, var(--svg-blue) 40%, var(--line));
+  border-left: 4px solid var(--svg-blue);
+  border-radius: 8px;
+  padding: 12px 16px;
+  margin: 14px 0 22px;
+  background: var(--svg-blue-bg);
+}
+.tldr-title {
+  font-size: 0.84rem;
+  font-weight: 800;
+  color: var(--svg-blue);
+  margin: 0 0 6px;
+  letter-spacing: 0.02em;
+}
+.tldr-box ul {
+  margin: 0;
+  padding-left: 1.25em;
+  font-size: 0.92rem;
+  line-height: 1.7;
+}
+.tldr-box li { margin: 3px 0; }
+
+.sec-point {
+  border-left: 3px solid var(--accent-ink);
+  background: var(--accent-soft);
+  padding: 8px 14px;
+  border-radius: 0 8px 8px 0;
+  margin: 8px 0 16px;
+  font-size: 0.9rem;
+  line-height: 1.65;
+}
+.sec-point strong { color: var(--accent-ink); }
+
+.eq-note {
+  margin: -6px 0 16px;
+  padding: 7px 12px;
+  background: var(--op);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  font-size: 0.84rem;
   color: var(--muted);
-  font-size: 1rem;
-  user-select: none;
+  line-height: 1.6;
 }
-.flow-note {
-  font-size: 0.82rem;
-  color: var(--muted);
-  text-align: center;
-  padding: 2px 8px;
-}
-.tier-grid {
+.eq-note strong { color: var(--fg); }
+
+.glossary-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 10px;
+  margin: 14px 0 18px;
+}
+.gloss-item {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 10px 12px;
+  background: var(--op);
+  font-size: 0.86rem;
+  line-height: 1.6;
+}
+.gloss-item b {
+  display: block;
+  font-size: 0.9rem;
+  color: var(--fg);
+  margin-bottom: 2px;
+}
+
+.tier-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
   gap: 14px;
-  margin: 6px 0;
+  margin: 8px 0;
 }
 .tier-card {
   border: 1.5px solid var(--rule);
-  border-radius: 8px;
+  border-radius: 10px;
   padding: 14px 16px;
   background: var(--op);
-  text-align: center;
   font-size: 0.9rem;
   line-height: 1.7;
 }
+.tier-card.mcu {
+  border-color: color-mix(in srgb, var(--svg-teal) 55%, var(--line));
+  background: var(--svg-teal-bg);
+}
+.tier-card.qual {
+  border-color: color-mix(in srgb, var(--svg-purple) 55%, var(--line));
+  background: var(--svg-purple-bg);
+}
+.tier-badge {
+  display: inline-block;
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 1px 8px;
+  border-radius: 999px;
+  margin-bottom: 6px;
+}
+.tier-card.mcu .tier-badge { background: var(--svg-teal); color: #fff; }
+.tier-card.qual .tier-badge { background: var(--svg-purple); color: #fff; }
 .tier-card strong {
   display: block;
-  font-size: 0.98rem;
-  margin-bottom: 2px;
+  font-size: 1rem;
+  margin-bottom: 6px;
   color: var(--fg);
 }
+.tier-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  font-size: 0.88rem;
+}
+.tier-list li {
+  display: flex;
+  justify-content: space-between;
+  border-top: 1px dashed color-mix(in srgb, var(--fg) 15%, transparent);
+  padding: 3px 0;
+}
+.tier-list li span:last-child {
+  font-family: var(--mono);
+  font-weight: 700;
+}
+
 .num-col {
   text-align: right !important;
   font-variant-numeric: tabular-nums;
 }
-.svg-chart {
+tr.hl-row {
+  background: color-mix(in srgb, var(--accent-soft) 55%, transparent);
+}
+tr.hl-row th, tr.hl-row td {
+  font-weight: 700;
+}
+.mini-bar-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  justify-content: flex-end;
   width: 100%;
-  max-width: 560px;
+}
+.mini-bar {
+  display: inline-block;
+  height: 7px;
+  border-radius: 4px;
+  background: var(--svg-blue);
+  opacity: 0.75;
+}
+.mini-bar.fast { background: var(--svg-teal); }
+.mini-bar.slow { background: var(--svg-orange); }
+
+.svg-fig {
+  width: 100%;
+  max-width: 720px;
   height: auto;
   display: block;
-  margin: 4px auto;
+  margin: 6px auto;
   color: var(--fg);
   font-family: var(--sans);
 }
+.svg-chart {
+  width: 100%;
+  max-width: 620px;
+  height: auto;
+  display: block;
+  margin: 6px auto;
+  color: var(--fg);
+  font-family: var(--sans);
+}
+
+.warn-box {
+  border: 1px solid color-mix(in srgb, var(--svg-orange) 45%, var(--line));
+  border-left: 4px solid var(--svg-orange);
+  background: var(--svg-orange-bg);
+  border-radius: 8px;
+  padding: 10px 14px;
+  margin: 12px 0 16px;
+  font-size: 0.9rem;
+}
+.warn-box strong { color: var(--svg-orange); }
+
+.detail-list {
+  padding-left: 1.3em;
+  margin: 8px 0 14px;
+}
+.detail-list li { margin: 5px 0; }
 </style>
 </head>
 <body data-paper="sanotts">
@@ -102,15 +252,76 @@ window.MathJax = {
 
 <details class="toc-mobile"></details>
 
+<!-- ひと目でわかる KPI カード -->
+<div class="kpi-grid" aria-label="主要スペック">
+  <div class="kpi-card accent">
+    <div class="kpi-label">ESP32-S3 実行速度</div>
+    <div class="kpi-val">0.22× RT</div>
+    <div class="kpi-sub">NPU なし / 4.54 秒音声を 1.02 秒で生成</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">配備パラメータ数</div>
+    <div class="kpi-val">567,008</div>
+    <div class="kpi-sub">int8 バイナリ合計 679.8 KB（RAM 289 KB）</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">組み込み品質 (Kristin)</div>
+    <div class="kpi-val">SCOREQ 2.54</div>
+    <div class="kpi-sub">UTMOS 2.80（教師は 4.68 / 4.42）</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">高品質版 (Amy)</div>
+    <div class="kpi-val">SCOREQ 4.13</div>
+    <div class="kpi-sub">1.45M（1.83M 版は 4.16）</div>
+  </div>
+</div>
+
+<div class="tldr-box">
+  <div class="tldr-title">3 行でわかる本論文</div>
+  <ul>
+    <li><strong>何を作ったか</strong>：Piper/VITS（約 15M パラメータ）から蒸留した <strong>56.7 万パラメータ・680 KB</strong> の超軽量 TTS。<strong>NPU なしの汎用マイコン（ESP32-S3）</strong>でリアルタイムの約 4.5 倍速（RTF 0.22）で 22.05 kHz 波形を生成できる。</li>
+    <li><strong>どう実現したか</strong>：教師 VITS の潜在表現を仲介する「継続長 → 音響 → iSTFT デコーダ」の 3 分割決定論的アーキテクチャと、int8 量子化・SRAM 配置・手書き SIMD/PIE カーネルを組み合わせた。</li>
+    <li><strong>正直な限界と教訓</strong>：超小型化による音質低下（SCOREQ 2.54）の主因はデコーダ容量にある。また、狭いテストセットでの過大評価や、自動指標が「歯擦音の口笛化」を見逃す落とし穴も実測で示した。</li>
+  </ul>
+</div>
+
 <div class="abstract-box"><h2>概要</h2>
-<p id="abstract1.1">本稿では、音素 ID から 22.05 kHz の PCM 波形までを汎用マイクロコントローラ（マイコン）上で実行する、監査済みのニューラル音声合成（text-to-speech: TTS）スタックを記述する。配備される計算グラフのパラメータ数は 567,008 であり、2 つの int8 バイナリブロブの合計サイズは 679,832 バイトである。ESP32-S3 上では、継続長予測・音響予測・逆短時間フーリエ変換（inverse-STFT）から成る完全な経路が、ニューラルアクセラレータなしで 4.54 秒の音声を 1.02 秒で生成する（実時間の $0.22\times$）。同じ移植可能な C 言語コアは、FPU を持たない ESP32-C3 上でも実時間の $5.72\times$ でオフライン動作する。我々の知る限り、これはニューラルアクセラレータを用いない汎用マイコン上でリアルタイム動作が実証された、最小の完全な音素から波形へのニューラル TTS グラフである。</p>
-<p id="abstract1.2">我々は Piper/VITS 教師モデルの条件付き VAE 目的関数から生徒モデルを導出し、学習に用いた継続長損失、潜在インタフェース損失、波形損失、敵対的損失、および結合蒸留損失を明示する。小型化と高速化には聴感上の代償が伴う。未知テキストに対する評価では、<code>en_US-kristin-medium</code> から蒸留した組み込みスタックは SCOREQ 2.54、UTMOS 2.80 であり、教師モデルの 4.68 および 4.42 と比べると低下する。これとは別の英語高品質パッケージには、より強力な <code>en_US-amy-medium</code> 教師を用いている。その 1,454,284 パラメータのパレート点モデルは SCOREQ 4.13、UTMOS 4.10 を達成し、1,834,380 パラメータの派生版は SCOREQ 4.16 を記録する。Kristin 教師を用いた統制された容量実験により、主要な制約は出力表現ではなくデコーダ容量にあることが明らかになった。また、2 つの評価上の失敗も本研究に影響を与えた。すなわち、狭くテンプレート化されたテストセットが初期の生徒モデルの SCOREQ を 1.35 過大評価したこと、および集約型の品質予測器が聴取と音素別スペクトル解析で明白だった歯擦音の破綻を見逃したことである。報告するモデルブロブ、ランタイム移植版、およびゴールデンベクタはすべてチェックサムで保護されている。</p>
+<p id="abstract1.1">本稿では、音素 ID から 22.05 kHz の PCM 波形までを汎用マイクロコントローラ（マイコン）上で実行する、監査済みのニューラル音声合成（text-to-speech: TTS）スタックを記述する。配備される計算グラフのパラメータ数は <strong>567,008</strong> であり、2 つの int8 バイナリブロブの合計サイズは <strong>679,832 バイト</strong> である。ESP32-S3 上では、継続長予測・音響予測・逆短時間フーリエ変換（inverse-STFT）から成る完全な経路が、ニューラルアクセラレータなしで 4.54 秒の音声を 1.02 秒で生成する（実時間の $0.22\times$）。同じ移植可能な C 言語コアは、FPU を持たない ESP32-C3 上でも実時間の $5.72\times$ でオフライン動作する。我々の知る限り、これはニューラルアクセラレータを用いない汎用マイコン上でリアルタイム動作が実証された、最小の完全な音素から波形へのニューラル TTS グラフである。</p>
+<p id="abstract1.2">我々は Piper/VITS 教師モデルの条件付き VAE 目的関数から生徒モデルを導出し、学習に用いた継続長損失、潜在インタフェース損失、波形損失、敵対的損失、および結合蒸留損失を明示する。小型化と高速化には聴感上の代償が伴う。未知テキストに対する評価では、<code>en_US-kristin-medium</code> から蒸留した組み込みスタックは <strong>SCOREQ 2.54、UTMOS 2.80</strong> であり、教師モデルの 4.68 および 4.42 と比べると低下する。</p>
+<p>これとは別の英語高品質パッケージには、より強力な <code>en_US-amy-medium</code> 教師を用いている。その 1,454,284 パラメータのパレート点モデルは <strong>SCOREQ 4.13、UTMOS 4.10</strong> を達成し、1,834,380 パラメータの派生版は <strong>SCOREQ 4.16</strong> を記録する。Kristin 教師を用いた統制された容量実験により、主要な制約は出力表現ではなく<strong>デコーダ容量</strong>にあることが明らかになった。また、2 つの評価上の失敗も本研究に影響を与えた。すなわち、(1) 狭くテンプレート化されたテストセットが初期の生徒モデルの SCOREQ を 1.35 過大評価したこと、および (2) 集約型の品質予測器が聴取と音素別スペクトル解析で明白だった歯擦音の破綻を見逃したことである。報告するモデルブロブ、ランタイム移植版、およびゴールデンベクタはすべてチェックサムで保護されている。</p>
 </div>
 
 <section id="S1"><h2>I はじめに</h2>
+<div class="sec-point"><strong>この節のポイント：</strong>先行の軽量 TTS は NPU 必須・ボコーダ単体・実機未測定のいずれかだった。本研究は NPU なしの ESP32-S3 上で音素→波形の全経路を実測し、2 系統の教師（Kristin / Amy）の結果を混同せず厳密に分離して報告する。</div>
+
 <p id="S1.p1.1">多くのニューラル TTS システムは、音響モデルとニューラルボコーダを組み合わせている [<a href="#bib.bib14">16</a>, <a href="#bib.bib2">11</a>]。VITS [<a href="#bib.bib1">10</a>] に基づく Piper [<a href="#bib.bib3">6</a>] は高品質なオープンソースの教師音声を提供するが、約 1,500 万（15M）パラメータ規模のモデルは Linux クラスのデバイスを前提としている。マイコンを標的とする場合、パラメータ数だけでは要件の一部しか満たせない。モデルは未知テキストに対しても実用的な品質を維持しつつ、デバイスの計算能力とメモリ上限の範囲内で合成を完了しなければならない。</p>
-<p id="S1.p2.1">知識蒸留は、単にテンソルを枝刈りするのではなく教師の振る舞いを転移するため、この目標に向けた有力な経路となる [<a href="#bib.bib7">8</a>]。公表されている組み込み音声合成の成果は、必ずしも同一のシステム境界で評価されているわけではない。例えば TinyTTS ハードウェアモジュールは Ethos-U55 ニューラルアクセラレータを使用しており、TinyVocos は完全な TTS スタックではなくメルスペクトログラムから波形へのボコーダのみを測定している [<a href="#bib.bib27">5</a>, <a href="#bib.bib28">2</a>]。SlimTTS はさらに小さい 562k パラメータの音素からメル＋HiFi-GAN パイプラインを報告しているが、実機のマイコン上での実行結果ではなく、将来の専用ハードウェア向けとして位置づけている [<a href="#bib.bib29">3</a>]。本研究では、NPU を用いずに実機のマイコン上で完全なニューラル経路の実行時間を実測する。</p>
-<p id="S1.p3.1">中心となる配備成果は、40 次元の <em>c-line</em> である。これは継続長生徒モデル、デコーダ契約（decoder contract）を直接予測する音響生徒モデル、およびフレーム領域の逆 STFT デコーダを結合したもので、推論時パラメータ総数は厳密に 567,008 である。その後に検討した 600,097 パラメータの <em>z-line</em> は自動品質スコアを改善したが、波形領域デコーダに 522 MMAC/s を要する。そのため、これはマイコン配備ではなくアブレーションとして扱う。これら両モデルと 1.396M パラメータの診断パッケージはいずれも Kristin 教師から蒸留されており、直接比較が可能である。現行の高品質リリースは Amy 教師から蒸留されており、その 1.454M モデルが標準の英語音声、1.834M 派生版が生徒として最高の SCOREQ を記録している。本稿全体を通じて、これら 2 つの教師に由来する結果は明確に分離して報告する。</p>
+
+<p id="S1.p2.1">知識蒸留は、単にテンソルを枝刈りするのではなく教師の振る舞いを転移するため、この目標に向けた有力な経路となる [<a href="#bib.bib7">8</a>]。公表されている組み込み音声合成の成果は、必ずしも同一のシステム境界で評価されているわけではない。</p>
+<ul class="detail-list">
+  <li><strong>TinyTTS ハードウェアモジュール</strong> [<a href="#bib.bib27">5</a>]：Ethos-U55 ニューラルアクセラレータ（NPU）を使用。</li>
+  <li><strong>TinyVocos</strong> [<a href="#bib.bib28">2</a>]：完全な TTS スタックではなく、メルスペクトログラムから波形へのボコーダのみを測定。</li>
+  <li><strong>SlimTTS</strong> [<a href="#bib.bib29">3</a>]：562k パラメータの音素→メル＋HiFi-GAN パイプラインだが、実機マイコンでの実行結果はなく将来の専用ハードウェア向けとして位置づけられている。</li>
+</ul>
+<p>本研究では、<strong>NPU を用いずに実機のマイコン上で完全なニューラル経路の実行時間を実測</strong>する。</p>
+
+<div class="glossary-grid" aria-label="本文で登場するモデル系統の早見表">
+  <div class="gloss-item">
+    <b>c-line（567k / 組み込み主力）</b>
+    40 次元の圧縮潜在表現 $c$ と <strong>iSTFT デコーダ</strong>を使用。28 MMAC/s で ESP32-S3 上でリアルタイム動作。
+  </div>
+  <div class="gloss-item">
+    <b>z-line（600k R8 / 1.40M 診断版）</b>
+    192 次元の潜在表現 $z$ と波形領域デコーダを使用。品質は高いが R8 でも 522 MMAC/s 要するためマイコン外のアブレーション扱い。
+  </div>
+  <div class="gloss-item">
+    <b>Kristin 教師 vs Amy 教師</b>
+    マイコン統制比較には <code>Kristin</code> を統一使用。高品質パッケージ（1.45M / 1.83M）には別教師 <code>Amy</code> を使用し、両者を明確に分離して報告。
+  </div>
+</div>
+
+<p id="S1.p3.1">中心となる配備成果は、40 次元の <em>c-line</em> である。これは継続長生徒モデル、デコーダ契約（decoder contract）を直接予測する音響生徒モデル、およびフレーム領域の逆 STFT デコーダを結合したもので、推論時パラメータ総数は厳密に <strong>567,008</strong> である。その後に検討した 600,097 パラメータの <em>z-line</em> は自動品質スコアを改善したが、波形領域デコーダに 522 MMAC/s を要する。そのため、これはマイコン配備ではなくアブレーションとして扱う。</p>
+<p>これら両モデルと 1.396M パラメータの診断パッケージはいずれも Kristin 教師から蒸留されており、直接比較が可能である。現行の高品質リリースは Amy 教師から蒸留されており、その 1.454M モデルが標準の英語音声、1.834M 派生版が生徒として最高の SCOREQ を記録している。本稿全体を通じて、これら 2 つの教師に由来する結果は明確に分離して報告する。</p>
+
 <p id="S1.p4.1">本研究の貢献は次の 4 点である。</p>
 <ol id="S1.I1">
 <li id="S1.I1.i1">VITS の条件付き VAE から、明示的な潜在インタフェースで接続された 3 つの決定論的生徒モデルへの再現可能な導出。</li>
@@ -122,6 +333,8 @@ window.MathJax = {
 </section>
 
 <section id="S2"><h2>II 各教師 VAE から決定論的生徒へ</h2>
+<div class="sec-point"><strong>この節のポイント：</strong>生徒側は VAE（確率モデル）にせず、凍結した VITS 教師をノイズ 0 で決定論的に動かして得た「継続長 $d^T$・潜在表現 $z^T$（圧縮後 $c^T$）・波形 $y^T$」をそのまま正解ラベルとして 3 段の軽量ネットワークへ蒸留する。</div>
+
 <p id="S2.p1.1">音素系列を $x$、その単調アライメントを $A$、波形を $y$、VITS 生成器に渡される潜在表現を $z$ とする。各話者（voice）$v$ は固有の教師モデル、フロントエンド写像、および生徒重みを持つが、可読性のため上付き添字 $v$ は省略する。VITS は事後分布 $q_{\phi}(z\mid y)$ とテキスト条件付き事前分布 $p_{\theta}(z\mid x,A)$ を持つ条件付き変分オートエンコーダ（conditional VAE）である。個別の継続長項と敵対的項を除くと、教師モデルが最大化する変分下限（ELBO）は次式で表される。</p>
 <div class="eq" id="S2.E1">
 $$\begin{align}
@@ -129,30 +342,77 @@ $$\begin{align}
 & - D_{\mathrm{KL}}\!\left(q_{\phi}(z\mid y)\,\|\,p_{\theta}(z\mid x,A)\right). \tag{1}
 \end{align}$$
 </div>
+<div class="eq-note"><strong>式 (1) の意味：</strong>標準的な VITS 教師の学習目標（波形の再構成尤度 − 事後分布とテキスト事前分布の KL 距離）。生徒はこの VAE を再学習せず、学習済み教師の推論出力を教師信号として使う。</div>
+
 <p id="S2.p1.12">正規化フロー（normalizing flow）が VITS の事前分布に表現力を与え、生成器がサンプルを波形空間へ写像する [<a href="#bib.bib1">10</a>]。我々の生徒モデルは第 2 の VAE を構成するものではない。教師モデルを凍結して決定論的推論を実行し、その継続長 $d^{T}$、固定された 1 つの事前分布サンプル $z^{T}$、および波形 $y^{T}$ を保持する。事後分布 $q_{\phi}$ は VAE の学習時に用いられるが、蒸留用ラベルはテキスト条件付き事前分布から生成される。すべての昇格済み（promoted）パッケージについて、ラベル生成時にはノイズスケールおよび継続長ノイズスケールを 0、長さスケールを 1 に設定する。したがって各教師は一貫したラベル集合を供給し、異なる話者のラベルを混在させるパッケージは存在しない。</p>
 
 <figure id="S2.F1">
-<div class="flow-diagram">
-  <div class="flow-row">
-    <span class="flow-box">教師音素 ID $x$</span>
-    <span class="flow-arrow">&rarr;</span>
-    <span class="flow-box">VITS アライメント $A, d^{T}$</span>
-    <span class="flow-arrow">&rarr;</span>
-    <span class="flow-box">$p_{\theta}(z\mid x,A)$ / フロー: $z^{T}$</span>
-    <span class="flow-arrow">&rarr;</span>
-    <span class="flow-box">生成器: $y^{T}$</span>
-  </div>
-  <div class="flow-note">決定論的な教師推論が整列済みの目標値 $d^{T}, z^{T}, y^{T}$ を供給</div>
-  <div class="flow-row">
-    <span class="flow-box">音素 ID $x$</span>
-    <span class="flow-arrow">&rarr;</span>
-    <span class="flow-box">継続長 $D_{\alpha}$: $\hat{d}$</span>
-    <span class="flow-arrow">&rarr;</span>
-    <span class="flow-box">音響 $A_{\beta}$: $\hat{c}\in\mathbb{R}^{40\times T}$</span>
-    <span class="flow-arrow">&rarr;</span>
-    <span class="flow-box">iSTFT デコーダ $G_{\gamma}$: $\hat{y}$</span>
-  </div>
-</div>
+<svg class="svg-fig" viewBox="0 0 740 218" role="img" aria-label="図 1: 凍結 VITS 教師から 3 段の組み込み生徒モデルへの蒸留フロー">
+  <defs>
+    <marker id="arr-m" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M0 1.5 L9 5 L0 8.5 z" fill="var(--muted)"/>
+    </marker>
+    <marker id="arr-o" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M0 1.5 L9 5 L0 8.5 z" fill="var(--svg-orange)"/>
+    </marker>
+  </defs>
+
+  <!-- 上段: 教師 -->
+  <rect x="6" y="8" width="728" height="74" rx="10" fill="var(--svg-blue-bg)" stroke="var(--svg-blue)" stroke-width="1.2"/>
+  <text x="18" y="25" font-size="10.5" font-weight="700" fill="var(--svg-blue)">凍結 VITS 教師（学習用ラベル生成のみ・ノイズ 0 の決定論的推論）</text>
+
+  <rect x="18" y="34" width="122" height="38" rx="6" fill="var(--surface)" stroke="var(--svg-blue)"/>
+  <text x="79" y="51" font-size="11" font-weight="700" text-anchor="middle" fill="var(--fg)">教師音素 ID x</text>
+  <text x="79" y="65" font-size="9.5" text-anchor="middle" fill="var(--muted)">Piper / eSpeak</text>
+  <line x1="140" y1="53" x2="164" y2="53" stroke="var(--muted)" stroke-width="1.4" marker-end="url(#arr-m)"/>
+
+  <rect x="166" y="34" width="154" height="38" rx="6" fill="var(--surface)" stroke="var(--svg-blue)"/>
+  <text x="243" y="51" font-size="11" font-weight="700" text-anchor="middle" fill="var(--fg)">VITS アライメント</text>
+  <text x="243" y="65" font-size="9.5" text-anchor="middle" fill="var(--muted)">A, 継続長 dᵀ</text>
+  <line x1="320" y1="53" x2="344" y2="53" stroke="var(--muted)" stroke-width="1.4" marker-end="url(#arr-m)"/>
+
+  <rect x="346" y="34" width="176" height="38" rx="6" fill="var(--surface)" stroke="var(--svg-blue)"/>
+  <text x="434" y="51" font-size="11" font-weight="700" text-anchor="middle" fill="var(--fg)">p_θ(z|x,A) / Flow</text>
+  <text x="434" y="65" font-size="9.5" text-anchor="middle" fill="var(--muted)">潜在 zᵀ → (学習時のみ E_ρ → cᵀ)</text>
+  <line x1="522" y1="53" x2="546" y2="53" stroke="var(--muted)" stroke-width="1.4" marker-end="url(#arr-m)"/>
+
+  <rect x="548" y="34" width="174" height="38" rx="6" fill="var(--surface)" stroke="var(--svg-blue)"/>
+  <text x="635" y="51" font-size="11" font-weight="700" text-anchor="middle" fill="var(--fg)">教師生成器 (HiFi-GAN)</text>
+  <text x="635" y="65" font-size="9.5" text-anchor="middle" fill="var(--muted)">正解波形 yᵀ (22.05 kHz)</text>
+
+  <!-- 蒸留矢印 -->
+  <line x1="243" y1="72" x2="243" y2="128" stroke="var(--svg-orange)" stroke-width="1.6" stroke-dasharray="4 3" marker-end="url(#arr-o)"/>
+  <text x="250" y="106" font-size="9.5" font-weight="700" fill="var(--svg-orange)">蒸留目標 dᵀ</text>
+
+  <line x1="434" y1="72" x2="434" y2="128" stroke="var(--svg-orange)" stroke-width="1.6" stroke-dasharray="4 3" marker-end="url(#arr-o)"/>
+  <text x="441" y="106" font-size="9.5" font-weight="700" fill="var(--svg-orange)">蒸留目標 cᵀ (40ch)</text>
+
+  <line x1="635" y1="72" x2="635" y2="128" stroke="var(--svg-orange)" stroke-width="1.6" stroke-dasharray="4 3" marker-end="url(#arr-o)"/>
+  <text x="642" y="106" font-size="9.5" font-weight="700" fill="var(--svg-orange)">蒸留目標 yᵀ</text>
+
+  <!-- 下段: 生徒 -->
+  <rect x="6" y="130" width="728" height="80" rx="10" fill="var(--svg-teal-bg)" stroke="var(--svg-teal)" stroke-width="1.4"/>
+  <text x="18" y="147" font-size="10.5" font-weight="700" fill="var(--svg-teal)">組み込み推論経路（c-line 生徒・計 567,008 パラメータ / 680 KB int8）</text>
+
+  <rect x="18" y="156" width="122" height="42" rx="6" fill="var(--surface)" stroke="var(--svg-teal)"/>
+  <text x="79" y="174" font-size="11" font-weight="700" text-anchor="middle" fill="var(--fg)">音素 ID x</text>
+  <text x="79" y="189" font-size="9.5" text-anchor="middle" fill="var(--muted)">157 語彙</text>
+  <line x1="140" y1="177" x2="164" y2="177" stroke="var(--muted)" stroke-width="1.4" marker-end="url(#arr-m)"/>
+
+  <rect x="166" y="156" width="154" height="42" rx="6" fill="var(--surface)" stroke="var(--svg-teal)"/>
+  <text x="243" y="174" font-size="11" font-weight="700" text-anchor="middle" fill="var(--fg)">継続長生徒 D_α</text>
+  <text x="243" y="189" font-size="9.5" text-anchor="middle" fill="var(--muted)">36,164 params → d̂</text>
+  <line x1="320" y1="177" x2="344" y2="177" stroke="var(--muted)" stroke-width="1.4" marker-end="url(#arr-m)"/>
+
+  <rect x="346" y="156" width="176" height="42" rx="6" fill="var(--surface)" stroke="var(--svg-teal)"/>
+  <text x="434" y="174" font-size="11" font-weight="700" text-anchor="middle" fill="var(--fg)">音響生徒 A_β</text>
+  <text x="434" y="189" font-size="9.5" text-anchor="middle" fill="var(--muted)">199,536 params → ĉ ∈ ℝ⁴⁰ˣᵀ</text>
+  <line x1="522" y1="177" x2="546" y2="177" stroke="var(--muted)" stroke-width="1.4" marker-end="url(#arr-m)"/>
+
+  <rect x="548" y="156" width="174" height="42" rx="6" fill="var(--surface)" stroke="var(--svg-teal)"/>
+  <text x="635" y="174" font-size="11" font-weight="700" text-anchor="middle" fill="var(--fg)">iSTFT デコーダ G_γ</text>
+  <text x="635" y="189" font-size="9.5" text-anchor="middle" fill="var(--muted)">331,308 params → 波形 ŷ</text>
+</svg>
 <figcaption><strong>図 1</strong>: 教師と整合した教師あり信号と、パッケージ化された組み込み推論経路。式 (<a href="#S2.E1">1</a>) の教師事後分布は VAE 学習時に使用され、蒸留ラベルはここに示したテキスト事前分布に従う。デコーダ学習時には学習済みエンコーダが $c^{T}=E_{\rho}(z^{T})$ を生成するが、配備時には音響生徒モデルが $c$ を直接予測するため、$E_{\rho}$ はパラメータ数に含まれず実行もされない。</figcaption>
 </figure>
 
@@ -165,6 +425,8 @@ $$r_{i}=\max(1,e^{\hat{\ell}_{i}}),\qquad\hat{d}_{i}=\operatorname{clip}_{[1,80]
 <div class="eq" id="S2.E2">
 $$\mathcal{L}_{d}=\operatorname{Huber}_{0.25}(\hat{\ell},\log d^{T})+\lambda_{T}\left[\log\!\sum_{i}r_{i}-\log\!\sum_{i}d_{i}^{T}\right]^{2}. \tag{2}$$
 </div>
+<div class="eq-note"><strong>式 (2) の意味：</strong>第 1 項で「各音素の長さ」を、第 2 項で「文全体の合計フレーム長」を教師 $d^T$ に合わせる。</div>
+
 <p id="S2.SS1.p2.1">組み込み向け c-line では、学習時専用のエンコーダが 192 チャネルの教師潜在表現を $c^{T}=E_{\rho}(z^{T})\in\mathbb{R}^{40\times T}$ へと圧縮する。音響生徒モデルは $\hat{c}=A_{\beta}(x,\hat{d})$ を直接予測する。教師パッケージの統計量によるチャネル正規化を $\mathcal{N}_{T}(u)=(u-\mu_{T})/\sigma_{T}$ とおく。トレーナーに実装された損失関数は次の重み付き和である。</p>
 <div class="eq" id="S2.E3">
 $$\begin{align}
@@ -173,6 +435,8 @@ $$\begin{align}
 \mathcal{L}_{\mathrm{stat}} ={}& \left\|\frac{\mu(\hat{c})-\mu(c^{T})}{\sigma_{T}}\right\|_{1}+\left\|\frac{\sigma(\hat{c})-\sigma(c^{T})}{\sigma_{T}}\right\|_{1}. \tag{3}
 \end{align}$$
 </div>
+<div class="eq-note"><strong>式 (3) の意味：</strong>L1・L2 誤差に加え、チャネル正規化誤差 $\mathcal{N}_T$・時間差分 $\Delta$（滑らかさ）・平均と標準偏差 $\mathcal{L}_{\mathrm{stat}}$ の 5 項目で潜在表現を一致させる。</div>
+
 <p id="S2.SS1.p2.5">チャネル正規化項により、分散の大きい潜在チャネルが目的関数を支配するのを防いでいる。Kristin 診断パッケージおよび Amy 高品質パッケージでは、$c$ の代わりに 192 チャネル全体の $z$ を用いる。これらのパッケージではさらに、条件付き平均への崩壊（conditional mean collapse）を抑制するためヒンジ型の敵対的損失も併用する。</p>
 <div class="eq" id="S2.E4">
 $$\begin{align}
@@ -180,6 +444,7 @@ $$\begin{align}
 \mathcal{L}_{z,\mathrm{adv}} ={}& -\mathbb{E}[D_{z}(\hat{z})]. \tag{4}
 \end{align}$$
 </div>
+<div class="eq-note"><strong>式 (4) の意味：</strong>高品質版（z-line）用の潜在空間 GAN 損失。予測 $\hat{z}$ がぼやけた平均値に潰れるのを防ぐ。</div>
 </section>
 
 <section id="S2.SS2"><h3>II-B デコーダおよび結合蒸留</h3>
@@ -191,6 +456,8 @@ $$\begin{align}
 \ell_{n,h} ={}& \|\log(1+|S_{n,h}(\hat{y})|)-\log(1+|S_{n,h}(y^{T})|)\|_{1}, \tag{5}
 \end{align}$$
 </div>
+<div class="eq-note"><strong>式 (5) の意味：</strong>波形 L1（$\lambda_w$）＋ マルチ解像度 STFT（$\lambda_S$）＋ LSGAN 敵対的損失（$\lambda_A$）＋ 特徴量マッチング（$\lambda_F$）の 4 本立て。</div>
+
 <p id="S2.SS2.p1.8">ここで、予測コード混合（predicted-code mixing）のもとで $\tilde{c}=c^{T}$ または $\hat{c}$ であり、$\mathcal{L}_{\mathrm{adv}}=\mathcal{L}_{\mathrm{LSGAN}}(D(\Delta\hat{y}))$ は最小二乗生成器損失 [<a href="#bib.bib15">12</a>]、$\mathcal{L}_{\mathrm{FM}}$ は $\Delta\hat{y}$ と $\Delta y^{T}$ に対する識別器の特徴量を一致させる特徴量マッチング損失である。マルチ解像度スペクトル損失は Parallel WaveGAN [<a href="#bib.bib13">19</a>] と同じ動機に基づく。最終の c-line 段階では 1 階差分識別器を用い、音響モデルとデコーダを同時に更新する。</p>
 <div class="eq" id="S2.E6">
 $$\begin{align}
@@ -202,14 +469,24 @@ $$\begin{align}
 <div class="eq" id="S2.Ex9">
 $$(\lambda_{w},\lambda_{S},\lambda_{A},\lambda_{F},\lambda_{c})=(0.1,0.5,0.025,0.25,0.5).$$
 </div>
-<p id="S2.SS2.p1.10">最後の項が潜在インタフェースを固定（アンカー）しつつ、デコーダが音響生徒モデルの誤差へ適応できるようにしている。</p>
+<p id="S2.SS2.p1.10">最後の項（$\lambda_c$）が潜在インタフェースを固定（アンカー）しつつ、デコーダが音響生徒モデルの誤差へ適応できるようにしている。</p>
 </section>
 </section>
 
 <section id="S3"><h2>III 成果物と評価プロトコル</h2>
+<div class="sec-point"><strong>この節のポイント：</strong>評価には学習外の LJSpeech 24 文（<em>diverse24</em>）と複数の自動指標（SCOREQ / UTMOS / DNSMOS / WER）＋人手聴取を使用。パラメータ数は推論時に動くテンソルのみを厳密に計上し、Kristin 系統と Amy 系統を分けて整理している。</div>
+
 <p id="S3.p1.1">本プロジェクトでは話者ごとに独立した教師モデルを使用する。統制されたマイコン実験には <code>en_US-kristin-medium</code> を用い、現行の英語高品質リリースには <code>en_US-amy-medium</code> を用いている。ベトナム語およびインドネシア語のパッケージには、それぞれ <code>vi_VN-vais1000-medium</code> と <code>id_ID-news_tts-medium</code> を使用する。各パッケージは単一の教師タプルから学習され、固有の重みと対応する Piper/eSpeak 音素 ID マップを同梱する。言語間で共有されるのは学習レシピのみである [<a href="#bib.bib5">4</a>]。4 音声すべてが 22.05 kHz の音声を生成する。</p>
-<p id="S3.p2.1">主要な英語テストセットである <em>diverse24</em> は、学習に含まれない LJSpeech の検証用 24 文から成る [<a href="#bib.bib16">9</a>]。評価指標は生のフルスタック出力に対して算出する。これには合成音声向けの参照なし品質指標 SCOREQ [<a href="#bib.bib6">14</a>]、UTMOS [<a href="#bib.bib10">17</a>]、DNSMOS 信号品質 [<a href="#bib.bib12">15</a>]、および正規化 Whisper-small WER [<a href="#bib.bib11">13</a>] が含まれる。また、昇格したすべてのモデルの出力を人手で聴取した。</p>
-<p id="S3.p3.1">表 <a href="#S3.T1">I</a> は、初期草稿で混同されていた 3 つのシステムを区別して示す。パラメータ数は推論時に有効なニューラルテンソルを含むが、外部テキストフロントエンドと学習専用識別器は除外している。組み込みモデルのパラメータ数からは、学習時のみ使用する 14,952 パラメータの $z\!\to\!c$ エンコーダも除外している。配備時には音響モデルがすでに $c$ を直接出力するためである。一方、配備用の音響語彙は 157 エントリであり、研究用構成より 30 多いため埋め込みパラメータが 1,440 増加する。結果として出荷グラフのパラメータ数は従来の 565,568 ではなく 567,008 となる。2 つのブロブのサイズはそれぞれ 280,288 バイトと 399,544 バイトである。パラメータ数とバイナリサイズの差は、パディング、浮動小数点バイアス、およびチャネルごとのスケール値によるものである。</p>
+
+<p id="S3.p2.1">主要な英語テストセットである <em>diverse24</em> は、学習に含まれない LJSpeech の検証用 24 文から成る [<a href="#bib.bib16">9</a>]。評価指標は生のフルスタック出力に対して算出し、昇格したすべてのモデルの出力を人手でも聴取した。</p>
+<ul class="detail-list">
+  <li><strong>SCOREQ</strong> [<a href="#bib.bib6">14</a>]・<strong>UTMOS</strong> [<a href="#bib.bib10">17</a>]：合成音声向けの参照なし品質予測指標</li>
+  <li><strong>DNSMOS（DNS-SIG）</strong> [<a href="#bib.bib12">15</a>]：信号品質スコア</li>
+  <li><strong>Whisper-small WER</strong> [<a href="#bib.bib11">13</a>]：正規化単語誤り率（聞き取りやすさ）</li>
+</ul>
+
+<p id="S3.p3.1">表 <a href="#S3.T1">I</a> は、初期草稿で混同されていた 3 つのシステムを区別して示す。パラメータ数は推論時に有効なニューラルテンソルを含むが、外部テキストフロントエンドと学習専用識別器は除外している。組み込みモデルのパラメータ数からは、学習時のみ使用する 14,952 パラメータの $z\!\to\!c$ エンコーダも除外している（配備時には音響モデルがすでに $c$ を直接出力するため）。</p>
+<p>一方、配備用の音響語彙は 157 エントリであり、研究用構成より 30 多いため埋め込みパラメータが 1,440 増加する。結果として出荷グラフのパラメータ数は従来の 565,568 ではなく <strong>567,008</strong> となる。2 つのブロブのサイズはそれぞれ 280,288 バイトと 399,544 バイト（計 679,832 バイト）である。パラメータ数とバイナリサイズの差は、パディング、浮動小数点バイアス、およびチャネルごとのスケール値によるものである。</p>
 
 <figure id="S3.T1">
 <figcaption><strong>表 I</strong>: 同一の Kristin 教師から得られた監査済み動作点。1 行目と 3 行目が現行の成果物であり、R8 は過去のアブレーションである。</figcaption>
@@ -223,8 +500,8 @@ $$(\lambda_{w},\lambda_{S},\lambda_{A},\lambda_{F},\lambda_{c})=(0.1,0.5,0.025,0
 </tr>
 </thead>
 <tbody>
-<tr>
-<th>組み込み c-line</th>
+<tr class="hl-row">
+<th>組み込み c-line（現行 MCU）</th>
 <td class="num-col">36,164</td>
 <td class="num-col">199,536</td>
 <td class="num-col">331,308 / <strong>567,008</strong></td>
@@ -236,7 +513,7 @@ $$(\lambda_{w},\lambda_{S},\lambda_{A},\lambda_{F},\lambda_{c})=(0.1,0.5,0.025,0
 <td class="num-col">357,525 / 600,097</td>
 </tr>
 <tr>
-<th>高品質 z-line</th>
+<th>高品質 z-line（診断版）</th>
 <td class="num-col">36,164</td>
 <td class="num-col">359,112</td>
 <td class="num-col">1,000,875 / <strong>1,396,151</strong></td>
@@ -260,7 +537,7 @@ $$(\lambda_{w},\lambda_{S},\lambda_{A},\lambda_{F},\lambda_{c})=(0.1,0.5,0.025,0
 </tr>
 </thead>
 <tbody>
-<tr>
+<tr class="hl-row">
 <td>英語</td>
 <td>Kristin</td>
 <td>MCU フィクスチャ</td>
@@ -299,25 +576,36 @@ $$(\lambda_{w},\lambda_{S},\lambda_{A},\lambda_{F},\lambda_{c})=(0.1,0.5,0.025,0
 </table>
 </figure>
 
-<p id="S3.p5.1">自動生成された配備用ヘッダは、重みだけでなくネットワークトポロジも固定する。継続長モデルはチャネル幅 32 で、カーネルサイズ 5 の残差ブロックを 3 層持つ。音響モデルはチャネル幅 48 で、トークンブロック 3 層、フレームブロック 5 層、出力 40 チャネルである。デコーダはこの契約表現を幅 76 に写像し、304 チャネルのポイントワイズ拡張とランク 12 の条件付けを持つカーネルサイズ 7 のブロックを 5 層適用する。その後、ホップ長 256 の 1024 点 iSTFT に向けて 513 の振幅ビンと 1,026 の位相座標を予測する。昇格した c-line 音響モデルの学習には 14,343 件の教師ラベル付きテキスト行を使用した。実行レポートには厳密な乱数シードとフラグが記録されている。</p>
+<p id="S3.p5.1">自動生成された配備用ヘッダは、重みだけでなくネットワークトポロジも固定する（昇格した c-line 音響モデルの学習には 14,343 件の教師ラベル付きテキスト行を使用）。</p>
+<ul class="detail-list">
+  <li><strong>継続長モデル（36,164 params）</strong>：チャネル幅 32、カーネルサイズ 5 の残差ブロック × 3 層。</li>
+  <li><strong>音響モデル（199,536 params）</strong>：チャネル幅 48、トークンブロック 3 層 + フレームブロック 5 層、出力 40 チャネル。</li>
+  <li><strong>iSTFT デコーダ（331,308 params）</strong>：40ch → 幅 76 へ写像し、304ch ポイントワイズ拡張・ランク 12 条件付け・カーネルサイズ 7 のブロック × 5 層を適用。その後 1024 点 iSTFT（ホップ長 256）用に 513 振幅ビン + 1,026 位相座標を予測。</li>
+</ul>
 
 <figure id="S3.F2">
 <div class="tier-grid">
-  <div class="tier-card">
-    <strong>組み込み層（Embedded tier）</strong>
-    Kristin 教師<br>
-    567,008 パラメータ<br>
-    680 KB int8<br>
-    SCOREQ 2.54<br>
-    ESP32-S3: 0.22 RT
+  <div class="tier-card mcu">
+    <span class="tier-badge">Embedded tier</span>
+    <strong>組み込み層（マイコン向け）</strong>
+    <ul class="tier-list">
+      <li><span>教師音声</span><span>Kristin</span></li>
+      <li><span>パラメータ数</span><span>567,008</span></li>
+      <li><span>モデルサイズ</span><span>680 KB (int8)</span></li>
+      <li><span>品質 (diverse24)</span><span>SCOREQ 2.54</span></li>
+      <li><span>実行環境</span><span>ESP32-S3: 0.22 RT</span></li>
+    </ul>
   </div>
-  <div class="tier-card">
-    <strong>高品質層（Quality tier）</strong>
-    Amy 教師<br>
-    1,454,284 パラメータ<br>
-    2.91 MB fp16<br>
-    SCOREQ 4.13<br>
-    ブラウザ / デスクトップ
+  <div class="tier-card qual">
+    <span class="tier-badge">Quality tier</span>
+    <strong>高品質層（PC・ブラウザ向け）</strong>
+    <ul class="tier-list">
+      <li><span>教師音声</span><span>Amy</span></li>
+      <li><span>パラメータ数</span><span>1,454,284</span></li>
+      <li><span>モデルサイズ</span><span>2.91 MB (fp16)</span></li>
+      <li><span>品質 (diverse24)</span><span>SCOREQ 4.13</span></li>
+      <li><span>実行環境</span><span>ブラウザ / デスクトップ</span></li>
+    </ul>
   </div>
 </div>
 <figcaption><strong>図 2</strong>: 現行の配備選択肢。両層は異なる教師を用いているため、これは統制されたアーキテクチャ比較ではなく製品フロンティアを示すものである。統制比較は表 <a href="#S3.T1">I</a> の Kristin のみの比較で与えられる。</figcaption>
@@ -325,10 +613,16 @@ $$(\lambda_{w},\lambda_{S},\lambda_{A},\lambda_{F},\lambda_{c})=(0.1,0.5,0.025,0
 </section>
 
 <section id="S4"><h2>IV 評価から明らかになったこと</h2>
+<div class="sec-point"><strong>この節のポイント：</strong>3 つの重要な発見がある。(A) 狭いテスト文はスコアを +1.35 も水増しする、(B) 音質劣化の主犯は iSTFT ではなく「デコーダ容量」、(C) 自動スコアが高くても「歯擦音の口笛化」を見逃すことがある。</div>
 
 <section id="S4.SS1"><h3>IV-A 狭いテストセットにいかにして誤導されたか</h3>
+<div class="warn-box">
+  <strong>評価の落とし穴：</strong>12 文のテンプレート集合では SCOREQ 3.07 だった初期モデルが、未知テキスト（diverse24）では <strong>1.72（−1.35 低下）</strong> に激落。教師ラベルを 512 行 → 14,343 行へ増やすことで 2.54 まで改善した。
+</div>
+
 <p id="S4.SS1.p1.1">最初のホールドアウト集合は 12 個のテンプレート文から成っていた。その集合では初期の 565,568 パラメータ c-line が 3.07 を記録し、当初は有望に見えた。しかしこの結果はテキスト分布の変化に耐えられず、同一モデルが diverse24 上では 1.72 しか得られなかった。教師モデルの変化は 4.82 から 4.68 とはるかに小さかった。言い換えると、テンプレート化されたテストセットは生徒モデルの SCOREQ を 1.35 も過大評価していたことになる。教師ラベル付き学習データを 512 行から 14,343 行へ拡張したことで、diverse24 のスコアは 2.54 まで向上した。現行の組み込み成果物については、狭いテストセットでの 3.04 ではなく、この 2.54 を採用している。</p>
-<p id="S4.SS1.p2.1">潜在インタフェースの効果については、512 行の学習データと同等のモデル予算のもとで別途検証した。テキストから波形までを一体化した（merged）生徒モデルは学習行を暗記したもののホールドアウト文で破綻し、SCOREQ 1.06、WER 0.28 にとどまった。一方、明示的な 40 次元インタフェースを持つ分離型（factored）モデルは、同じ 12 行に対して SCOREQ 2.95、WER 0 を達成した。このデータ規模では、小型の一体型ネットワークは教師潜在空間にすでに備わっていた汎化性能を再現できなかったのである。</p>
+
+<p id="S4.SS1.p2.1">潜在インタフェースの効果については、512 行の学習データと同等のモデル予算のもとで別途検証した。テキストから波形までを一体化した（merged）生徒モデルは学習行を暗記したもののホールドアウト文で破綻し、<strong>SCOREQ 1.06、WER 0.28</strong> にとどまった。一方、明示的な 40 次元インタフェースを持つ分離型（factored）モデルは、同じ 12 行に対して <strong>SCOREQ 2.95、WER 0</strong> を達成した。このデータ規模では、小型の一体型ネットワークは教師潜在空間にすでに備わっていた汎化性能を再現できなかったのである。</p>
 
 <figure id="S4.T3">
 <figcaption><strong>表 III</strong>: 未知テキスト diverse24 における英語品質。UTMOS と DNS-SIG は同一の 24 出力に対して測定した。Kristin 行は統制されたマイコン研究を構成し、Amy 行は別教師での再現である。</figcaption>
@@ -337,72 +631,72 @@ $$(\lambda_{w},\lambda_{S},\lambda_{A},\lambda_{F},\lambda_{c})=(0.1,0.5,0.025,0
 <tr>
 <th>システム</th>
 <th class="num-col">パラメータ数</th>
-<th class="num-col">SCOREQ</th>
+<th class="num-col">SCOREQ（最大 5）</th>
 <th class="num-col">UTMOS</th>
 <th class="num-col">DNS-SIG</th>
 </tr>
 </thead>
 <tbody>
-<tr>
-<th>組み込みフィクスチャ</th>
+<tr class="hl-row">
+<th>組み込みフィクスチャ（Kristin）</th>
 <td class="num-col">0.567 M</td>
-<td class="num-col">2.54</td>
+<td class="num-col"><span class="mini-bar-wrap"><span class="mini-bar slow" style="width:51px"></span>2.54</span></td>
 <td class="num-col">2.80</td>
 <td class="num-col">3.26</td>
 </tr>
 <tr>
-<th>R8 アブレーション</th>
+<th>R8 アブレーション（Kristin）</th>
 <td class="num-col">0.600 M</td>
-<td class="num-col">2.94</td>
+<td class="num-col"><span class="mini-bar-wrap"><span class="mini-bar slow" style="width:59px"></span>2.94</span></td>
 <td class="num-col">—</td>
 <td class="num-col">—</td>
 </tr>
 <tr>
 <th>Kristin 診断版（$\beta=0$）</th>
 <td class="num-col">1.396 M</td>
-<td class="num-col">4.09</td>
+<td class="num-col"><span class="mini-bar-wrap"><span class="mini-bar" style="width:82px"></span>4.09</span></td>
 <td class="num-col">3.98</td>
 <td class="num-col">3.58</td>
 </tr>
 <tr>
 <th>Kristin 診断版（$\beta=6$）</th>
 <td class="num-col">1.396 M</td>
-<td class="num-col">3.92</td>
+<td class="num-col"><span class="mini-bar-wrap"><span class="mini-bar" style="width:78px"></span>3.92</span></td>
 <td class="num-col">3.89</td>
 <td class="num-col">3.57</td>
 </tr>
-<tr>
+<tr class="hl-row">
 <th>Amy パレートパッケージ</th>
 <td class="num-col">1.454 M</td>
-<td class="num-col">4.13</td>
+<td class="num-col"><span class="mini-bar-wrap"><span class="mini-bar fast" style="width:83px"></span>4.13</span></td>
 <td class="num-col"><strong>4.10</strong></td>
 <td class="num-col">3.61</td>
 </tr>
 <tr>
 <th>Amy チャンピオンパッケージ</th>
 <td class="num-col">1.834 M</td>
-<td class="num-col"><strong>4.16</strong></td>
+<td class="num-col"><span class="mini-bar-wrap"><span class="mini-bar fast" style="width:83px"></span><strong>4.16</strong></span></td>
 <td class="num-col">4.06</td>
 <td class="num-col">3.61</td>
 </tr>
 <tr>
 <th>オープン TinyTTS</th>
 <td class="num-col">1.220 M<sup>*</sup></td>
-<td class="num-col">3.94</td>
+<td class="num-col"><span class="mini-bar-wrap"><span class="mini-bar" style="width:79px"></span>3.94</span></td>
 <td class="num-col">3.65</td>
 <td class="num-col"><strong>3.62</strong></td>
 </tr>
 <tr>
-<th>Kristin 教師</th>
+<th>Kristin 教師（参考上限）</th>
 <td class="num-col">$\sim$15.7 M</td>
-<td class="num-col">4.68</td>
+<td class="num-col"><span class="mini-bar-wrap"><span class="mini-bar" style="width:94px"></span>4.68</span></td>
 <td class="num-col">4.42</td>
 <td class="num-col">3.59</td>
 </tr>
 <tr>
-<th>Amy 教師</th>
+<th>Amy 教師（参考上限）</th>
 <td class="num-col">$\sim$15 M</td>
-<td class="num-col">4.71</td>
+<td class="num-col"><span class="mini-bar-wrap"><span class="mini-bar" style="width:94px"></span>4.71</span></td>
 <td class="num-col">4.47</td>
 <td class="num-col">3.65</td>
 </tr>
@@ -419,27 +713,52 @@ $$(\lambda_{w},\lambda_{S},\lambda_{A},\lambda_{F},\lambda_{c})=(0.1,0.5,0.025,0
 </section>
 
 <section id="S4.SS2"><h3>IV-B デコーダ容量が品質層を決定する</h3>
-<p id="S4.SS2.p1.1">残存する誤差の所在を特定するため、教師および生徒の潜在表現を、教師および生徒のデコーダに交差入力して検証した。diverse24 上で教師潜在表現 $z$ を教師デコーダに通すと 4.68 を記録する。これを結合学習した音響モデルの潜在表現に置き換えるとスコアは 3.70 に下がる。逆方向に、教師 $z$ を 357k の R8 デコーダに通すと 3.20、教師重みで初期化した 1.0M デコーダに通すと 4.13 となる。したがって、357k におけるデコーダ由来のギャップは 1.49 であり、音響モデル由来のギャップ 0.98 より大きい。結合共適応（joint co-adaptation）は複合的な劣化の一部を回復するが、この容量境界を取り除くには至らない。</p>
-<p id="S4.SS2.p2.1">配備構成の選択も同じ比較から導かれる。R8 は 357k パラメータの波形領域転置畳み込みデコーダを用いており、522 MMAC/s を要する。331k パラメータの組み込みデコーダは学習済み畳み込みを 86 フレーム/秒で評価し、サンプルレートでの波形合成に 1024 点逆 STFT を用いることで、計算量を 28 MMAC/s まで削減している。この表現は教師スペクトルを往復変換しても $\pm 0.005$ SCOREQ 以内で再現できる。したがって、生徒のスコアが低い原因は逆 STFT の上限ではなく、予測精度とモデル容量にある。</p>
+<p id="S4.SS2.p1.1">残存する誤差の所在を特定するため、教師および生徒の潜在表現を、教師および生徒のデコーダに交差入力して検証した（diverse24）。</p>
+<ul class="detail-list">
+  <li>教師 $z$ → 教師デコーダ：<strong>4.68</strong>（基準上限）</li>
+  <li>生徒 $z$ → 教師デコーダ：<strong>3.70</strong>（音響モデル由来のギャップ = <strong>−0.98</strong>）</li>
+  <li>教師 $z$ → 357k R8 デコーダ：<strong>3.20</strong>（デコーダ由来のギャップ = <strong>−1.49</strong>、最大ボトルネック）</li>
+  <li>教師 $z$ → 1.0M デコーダ（教師重み初期化）：<strong>4.13</strong>（容量増で大幅回復）</li>
+</ul>
+<p>したがって、357k におけるデコーダ由来のギャップは 1.49 であり、音響モデル由来のギャップ 0.98 より大きい。結合共適応（joint co-adaptation）は複合的な劣化の一部を回復するが、この容量境界を取り除くには至らない。</p>
+
+<p id="S4.SS2.p2.1">配備構成の選択も同じ比較から導かれる。R8 は 357k パラメータの波形領域転置畳み込みデコーダを用いており、<strong>522 MMAC/s</strong> を要する。一方、331k パラメータの組み込みデコーダは学習済み畳み込みを 86 フレーム/秒で評価し、サンプルレートでの波形合成に 1024 点逆 STFT を用いることで、計算量を <strong>28 MMAC/s（約 1/19）</strong> まで削減している。この表現は教師スペクトルを往復変換しても $\pm 0.005$ SCOREQ 以内で再現できる。したがって、生徒のスコアが低い原因は逆 STFT の上限ではなく、予測精度とモデル容量にある。</p>
 </section>
 
 <section id="S4.SS3"><h3>IV-C 集約スコアは音素クラス単位の破綻を見逃す</h3>
-<p id="S4.SS3.p1.1">1.396M の Kristin 診断パッケージは、集約スコアでは捉えられない破綻を露呈させた。SCOREQ 4.09、UTMOS 3.98 という高い数値にもかかわらず、歯擦音（sibilants）が口笛のように鳴る（whistly）聴感だった。継続長アライメントを用いて、教師、オラクルデコーダ経路（教師潜在表現を我々のデコーダに通したもの）、および完全な生徒モデルについて、音素クラスごとに 2–8 kHz 帯域のスペクトル平坦度（spectral flatness）を測定した。歯擦音において平坦度は教師の 0.689 から生徒では 0.590 へ低下した一方、オラクルデコーダ経路は 0.693 に達していた。つまり、デコーダではなく音響生徒モデルが確率的な摩擦雑音（frication）を平滑化してしまっていたのである。</p>
-<p id="S4.SS3.p2.1">推論時には、この失われた分散のみを復元する。</p>
+<p id="S4.SS3.p1.1">1.396M の Kristin 診断パッケージは、集約スコアでは捉えられない破綻を露呈させた。SCOREQ 4.09、UTMOS 3.98 という高い数値にもかかわらず、<strong>歯擦音（sibilants: /s, sh, z, zh/）が口笛のように鳴る（whistly）</strong> 聴感だった。継続長アライメントを用いて、2–8 kHz 帯域のスペクトル平坦度（spectral flatness）を音素クラスごとに測定した結果：</p>
+<ul class="detail-list">
+  <li>教師モデル：<strong>0.689</strong></li>
+  <li>オラクルデコーダ経路（教師 $z$ → 生徒デコーダ）：<strong>0.693</strong>（デコーダは問題なし）</li>
+  <li>完全な生徒モデル：<strong>0.590</strong>（音響生徒モデルが摩擦雑音を平滑化していた）</li>
+</ul>
+
+<p id="S4.SS3.p2.1">推論時には、歯擦音フレームにのみこの失われた分散を復元する。</p>
 <div class="eq" id="S4.E7">
 $$\tilde{z}_{t,k}=\hat{z}_{t,k}+\mathbf{1}[x_{t}\in\mathcal{S}]\,\beta\,\sigma^{T}_{k}\epsilon_{t,k},\qquad\epsilon_{t,k}\sim\mathcal{N}(0,1), \tag{7}$$
 </div>
-<p id="S4.SS3.p2.4">ここで $\mathcal{S}=\{/s,\,\mathrm{sh},\,z,\,\mathrm{zh}/\}$ であり、$\sigma^{T}_{k}$ は潜在チャネル $k$ に対する教師の較正済み標準偏差である。聴取実験により $\beta=6$ を選定した。これにより歯擦音の平坦度は 0.655 まで上昇するが、集約 SCOREQ は 3.92 に低下する（表 <a href="#S4.T3">III</a>）。集約予測器が逆方向に動いても聴感上の欠陥は改善されるため、両方の値を報告する。</p>
+<div class="eq-note"><strong>式 (7) の意味：</strong>歯擦音 $\mathcal{S}=\{/s,\,\mathrm{sh},\,z,\,\mathrm{zh}/\}$ の時刻 $t$ にだけ、教師標準偏差 $\sigma^T_k$ に比例するガウスノイズを $\beta=6$ 倍で足し戻す。</div>
+
+<p id="S4.SS3.p2.4">聴取実験により $\beta=6$ を選定した。これにより歯擦音の平坦度は 0.590 → <strong>0.655</strong> まで上昇し聴感上の欠陥は改善されるが、集約 SCOREQ は 4.09 → <strong>3.92</strong> に低下する（表 <a href="#S4.T3">III</a>）。集約予測器が逆方向に動いても聴感上の欠陥は改善されるため、両方の値を報告する。</p>
 </section>
 </section>
 
 <section id="S5"><h2>V マイコン実装の実測</h2>
-<p id="S5.p1.1">組み込みグラフは出力チャネルごとの対称 int8 量子化重みとしてエクスポートし、活性化はフレームごとに量子化する。埋め込み層、正規化のアフィン変換、および逆 STFT の補助コードは浮動小数点のまま保持する。移植可能な C99 コアは呼び出し側が所有するメモリ領域（arena）を使用する。小規模なポートインタフェースが、int8/int16 内積・行列ベクトル積カーネル、メモリ常駐の判断、並列実行、スクラッチ領域選択、および計時を提供する。ゴールデンテストに合格するには、各移植版が組み込み参照音声をピアソン相関係数 0.98 以上で再現しなければならない。</p>
-<p id="S5.p2.1">測定はデュアルコア 240 MHz Xtensa LX7 の ESP32-S3 と、シングルコア 160 MHz RV32IMC の ESP32-C3 上で行った。経過時間（wall time）には継続長予測、音響推論、デコード、および PCM 生成を含み、音声再生は含まない。S3 では 100,096 サンプルのゴールデン発話（4.539 秒）を使用した。C3 はメモリ領域が小さいため、34,304 サンプルの発話（1.556 秒）を用いた。リアルタイム係数（real-time factor: RTF）はこの発話長の差を正規化するものであり、最初の音声サンプルまでの遅延（レイテンシ）ではなくスループットを表す。</p>
-<p id="S5.p3.1">完全なグラフは出力音声 1 秒あたり約 45 MMAC を実行する。ESP32-S3 では SIMD オペランドを内部 SRAM に配置する必要があった。フラッシュメモリ空間経由でベクトルを読み出すと一見それらしい出力が得られるものの、参照音声との相関は 0.011 しかなかった。手書きの PIE 行列ベクトル積カーネル、半サイズ実数 iFFT、凍結正規化、高速数学関数、デュアルコア列分割、および周期的オーバーラップ加算エンベロープの導入により、同一の 4.54 秒発話の計算時間は 6.685 秒から 1.021 秒へ短縮された（表 <a href="#S5.T4">IV</a>）。最終出力の浮動小数点参照との相関は 0.985 であり、ピーク時のアリーナ使用量は約 289 KB である。</p>
+<div class="sec-point"><strong>この節のポイント：</strong>int8 量子化＋C99 移植コアで 45 MMAC/s を実装。ESP32-S3 では内部 SRAM 配置・手書き PIE カーネル・実数 iFFT・デュアルコア化により <strong>6.685 秒 → 1.021 秒（RTF 0.22、約 6.5 倍高速化）</strong> を達成。FPU なしの ESP32-C3 でも整数化で RTF 5.72（オフライン動作）まで短縮。</div>
+
+<p id="S5.p1.1">組み込みグラフは出力チャネルごとの対称 int8 量子化重みとしてエクスポートし、活性化はフレームごとに量子化する。埋め込み層、正規化のアフィン変換、および逆 STFT の補助コードは浮動小数点のまま保持する。移植可能な C99 コアは呼び出し側が所有するメモリ領域（arena）を使用する。小規模なポートインタフェースが、int8/int16 内積・行列ベクトル積カーネル、メモリ常駐の判断、並列実行、スクラッチ領域選択、および計時を提供する。ゴールデンテストに合格するには、各移植版が組み込み参照音声を<strong>ピアソン相関係数 0.98 以上</strong>で再現しなければならない。</p>
+
+<p id="S5.p2.1">測定はデュアルコア 240 MHz Xtensa LX7 の <strong>ESP32-S3</strong> と、シングルコア 160 MHz RV32IMC の <strong>ESP32-C3</strong> 上で行った。経過時間（wall time）には継続長予測、音響推論、デコード、および PCM 生成を含み、音声再生は含まない。S3 では 100,096 サンプル（4.539 秒）、メモリが小さい C3 では 34,304 サンプル（1.556 秒）のゴールデン発話を用いた。リアルタイム係数（RTF）はこの発話長の差を正規化するものであり、初回サンプルまでの遅延ではなくスループットを表す。</p>
+
+<p id="S5.p3.1">完全なグラフは出力音声 1 秒あたり約 45 MMAC を実行する。ESP32-S3 では <strong>SIMD オペランドを内部 SRAM に配置</strong>する必要があった（フラッシュメモリ空間経由でベクトルを読み出すと一見それらしい出力が得られるものの、参照音声との相関は 0.011 しかなかった）。以下の最適化を段階的に導入することで、4.54 秒発話の計算時間は <strong>6.685 秒 → 1.021 秒</strong> へ短縮された（表 <a href="#S5.T4">IV</a>）。最終出力の参照相関は <strong>0.985</strong>、ピーク時のアリーナ使用量は <strong>約 289 KB</strong> である。</p>
+<ul class="detail-list">
+  <li>SIMD オペランドの内部 SRAM 常駐化（6.685s → 3.161s）</li>
+  <li>手書き PIE 行列ベクトル積カーネル・半サイズ実数 iFFT・デュアルコア列分割（→ 1.405s）</li>
+  <li>凍結正規化・高速数学関数・周期的オーバーラップ加算エンベロープ（→ <strong>1.021s, RTF 0.22</strong>）</li>
+</ul>
 
 <figure id="S5.T4">
-<figcaption><strong>表 IV</strong>: パッケージ化された 567,008 パラメータグラフの実測実行時間。RTF は計算時間を音声長で割った値であり、小さいほど高速である。</figcaption>
+<figcaption><strong>表 IV</strong>: パッケージ化された 567,008 パラメータグラフの実測実行時間。RTF は計算時間を音声長で割った値であり、1.0 未満でリアルタイム動作（小さいほど高速）。</figcaption>
 <table>
 <thead>
 <tr>
@@ -454,25 +773,25 @@ $$\tilde{z}_{t,k}=\hat{z}_{t,k}+\mathbf{1}[x_{t}\in\mathcal{S}]\,\beta\,\sigma^{
 <th>S3 初回エンドツーエンド</th>
 <td class="num-col">4.54</td>
 <td class="num-col">6.685</td>
-<td class="num-col">1.47</td>
+<td class="num-col"><span class="mini-bar-wrap"><span class="mini-bar slow" style="width:74px"></span>1.47</span></td>
 </tr>
 <tr>
 <th>S3 SIMD + メモリ常駐化</th>
 <td class="num-col">4.54</td>
 <td class="num-col">3.161</td>
-<td class="num-col">0.70</td>
+<td class="num-col"><span class="mini-bar-wrap"><span class="mini-bar" style="width:35px"></span>0.70</span></td>
 </tr>
 <tr>
 <th>S3 PIE + iFFT + デュアルコア</th>
 <td class="num-col">4.54</td>
 <td class="num-col">1.405</td>
-<td class="num-col">0.31</td>
+<td class="num-col"><span class="mini-bar-wrap"><span class="mini-bar fast" style="width:16px"></span>0.31</span></td>
 </tr>
-<tr>
-<th><strong>S3 最終版</strong></th>
+<tr class="hl-row">
+<th><strong>S3 最終版（リアルタイム）</strong></th>
 <td class="num-col">4.54</td>
 <td class="num-col"><strong>1.021</strong></td>
-<td class="num-col"><strong>0.22</strong></td>
+<td class="num-col"><span class="mini-bar-wrap"><span class="mini-bar fast" style="width:11px"></span><strong>0.22</strong></span></td>
 </tr>
 <tr>
 <th>ESP32-C3 初回起動</th>
@@ -480,8 +799,8 @@ $$\tilde{z}_{t,k}=\hat{z}_{t,k}+\mathbf{1}[x_{t}\in\mathcal{S}]\,\beta\,\sigma^{
 <td class="num-col">18.680</td>
 <td class="num-col">12.01</td>
 </tr>
-<tr>
-<th><strong>C3 整数パイプライン</strong></th>
+<tr class="hl-row">
+<th><strong>C3 整数パイプライン（オフライン）</strong></th>
 <td class="num-col">1.56</td>
 <td class="num-col"><strong>8.900</strong></td>
 <td class="num-col"><strong>5.72</strong></td>
@@ -491,63 +810,79 @@ $$\tilde{z}_{t,k}=\hat{z}_{t,k}+\mathbf{1}[x_{t}\in\mathcal{S}]\,\beta\,\sigma^{
 </figure>
 
 <figure id="S5.F3">
-<svg class="svg-chart" viewBox="0 0 360 140" role="img" aria-label="各実行ターゲットの最終合成スループット（対数スケール RTF）">
-  <!-- Row labels -->
-  <text x="100" y="23" text-anchor="end" fill="currentColor" font-size="9">ホスト C (M3 Pro)</text>
-  <text x="100" y="43" text-anchor="end" fill="currentColor" font-size="9">WASM / Node</text>
-  <text x="100" y="63" text-anchor="end" fill="currentColor" font-size="9">ESP32-S3 コア</text>
-  <text x="100" y="83" text-anchor="end" fill="currentColor" font-size="9">ESP32-C3 コア</text>
+<svg class="svg-chart" viewBox="0 0 420 156" role="img" aria-label="各実行ターゲットの最終合成スループット（対数スケール RTF）">
+  <!-- リアルタイム領域（RTF < 1）ハイライト -->
+  <rect x="122" y="18" width="184" height="92" fill="var(--svg-teal-bg)" opacity="0.85"/>
+  <text x="128" y="30" font-size="8" font-weight="700" fill="var(--svg-teal)">リアルタイム動作領域（RTF &lt; 1）</text>
 
-  <!-- X axis -->
-  <line x1="112" y1="102" x2="328.53" y2="102" stroke="currentColor" stroke-width="0.8"/>
-  <!-- Dashed vertical line at RTF = 1 (x = 274.4) -->
-  <line x1="274.4" y1="14" x2="274.4" y2="102" stroke="currentColor" stroke-width="0.8" stroke-dasharray="2.5,2.5"/>
-  <text x="274.4" y="10" text-anchor="middle" fill="currentColor" font-size="8.5" font-weight="600">RTF = 1</text>
+  <!-- 縦グリッド線: .001(122), .01(183.3), .1(244.7), 1(306), 10(367.3) -->
+  <line x1="122" y1="18" x2="122" y2="110" stroke="var(--line)" stroke-width="0.8"/>
+  <line x1="183.33" y1="18" x2="183.33" y2="110" stroke="var(--line)" stroke-width="0.8"/>
+  <line x1="244.67" y1="18" x2="244.67" y2="110" stroke="var(--line)" stroke-width="0.8"/>
+  <line x1="367.33" y1="18" x2="367.33" y2="110" stroke="var(--line)" stroke-width="0.8"/>
 
-  <!-- Ticks: .001 (112), .01 (166.13), .1 (220.27), 1 (274.4), 10 (328.53) -->
-  <line x1="112" y1="98" x2="112" y2="106" stroke="currentColor" stroke-width="0.8"/>
-  <line x1="166.13" y1="98" x2="166.13" y2="106" stroke="currentColor" stroke-width="0.8"/>
-  <line x1="220.27" y1="98" x2="220.27" y2="106" stroke="currentColor" stroke-width="0.8"/>
-  <line x1="274.4" y1="98" x2="274.4" y2="106" stroke="currentColor" stroke-width="0.8"/>
-  <line x1="328.53" y1="98" x2="328.53" y2="106" stroke="currentColor" stroke-width="0.8"/>
+  <!-- RTF = 1 境界線 -->
+  <line x1="306" y1="14" x2="306" y2="112" stroke="var(--svg-orange)" stroke-width="1.2" stroke-dasharray="3,2.5"/>
+  <text x="306" y="11" text-anchor="middle" fill="var(--svg-orange)" font-size="8.5" font-weight="700">RTF = 1</text>
 
-  <text x="112" y="116" text-anchor="middle" fill="currentColor" font-size="8.5">.001</text>
-  <text x="166.13" y="116" text-anchor="middle" fill="currentColor" font-size="8.5">.01</text>
-  <text x="220.27" y="116" text-anchor="middle" fill="currentColor" font-size="8.5">.1</text>
-  <text x="274.4" y="116" text-anchor="middle" fill="currentColor" font-size="8.5">1</text>
-  <text x="328.53" y="116" text-anchor="middle" fill="currentColor" font-size="8.5">10</text>
-  <text x="220.27" y="131" text-anchor="middle" fill="currentColor" font-size="9">リアルタイム係数（対数スケール）</text>
+  <!-- X 軸 -->
+  <line x1="122" y1="110" x2="386" y2="110" stroke="currentColor" stroke-width="0.9"/>
+  <text x="122" y="123" text-anchor="middle" fill="var(--muted)" font-size="8.5">.001</text>
+  <text x="183.33" y="123" text-anchor="middle" fill="var(--muted)" font-size="8.5">.01</text>
+  <text x="244.67" y="123" text-anchor="middle" fill="var(--muted)" font-size="8.5">.1</text>
+  <text x="306" y="123" text-anchor="middle" fill="var(--svg-orange)" font-size="8.5" font-weight="700">1</text>
+  <text x="367.33" y="123" text-anchor="middle" fill="var(--muted)" font-size="8.5">10</text>
+  <text x="244.67" y="138" text-anchor="middle" fill="var(--muted)" font-size="9">リアルタイム係数 RTF（対数スケール・左ほど高速）</text>
 
-  <!-- Data points (shifted +5.7 from original 106.3->112) -->
-  <!-- Host C: 0.0042 (open circle) -->
-  <circle cx="145.46" cy="20" r="3.6" fill="none" stroke="currentColor" stroke-width="1.2"/>
-  <text x="152.5" y="23" fill="currentColor" font-size="8.5">0.0042</text>
+  <!-- 行ラベル -->
+  <text x="114" y="46" text-anchor="end" fill="var(--muted)" font-size="9">ホスト C (M3 Pro)</text>
+  <text x="114" y="65" text-anchor="end" fill="var(--muted)" font-size="9">WASM / Node</text>
+  <text x="114" y="84" text-anchor="end" fill="var(--fg)" font-size="9" font-weight="700">ESP32-S3 コア</text>
+  <text x="114" y="103" text-anchor="end" fill="var(--fg)" font-size="9" font-weight="700">ESP32-C3 コア</text>
 
-  <!-- WASM/Node: 0.017 (open circle) -->
-  <circle cx="179.32" cy="40" r="3.6" fill="none" stroke="currentColor" stroke-width="1.2"/>
-  <text x="186.3" y="43" fill="currentColor" font-size="8.5">0.017</text>
+  <!-- データ点: x = 122 + (log10(rtf) + 3) * 61.333 -->
+  <!-- Host C: 0.0042 -> log10 = -2.3767 -> +3 = 0.6233 -> x = 160.2 -->
+  <circle cx="160.2" cy="43" r="4" fill="var(--surface)" stroke="var(--svg-blue)" stroke-width="1.6"/>
+  <text x="168" y="46" fill="var(--svg-blue)" font-size="8.5" font-weight="600">0.0042</text>
 
-  <!-- ESP32-S3: 0.22 (filled circle) -->
-  <circle cx="239.16" cy="60" r="3.6" fill="currentColor" stroke="currentColor" stroke-width="1"/>
-  <text x="246.2" y="63" fill="currentColor" font-size="8.5">0.22</text>
+  <!-- WASM/Node: 0.017 -> log10 = -1.7696 -> +3 = 1.2304 -> x = 197.5 -->
+  <circle cx="197.5" cy="62" r="4" fill="var(--surface)" stroke="var(--svg-blue)" stroke-width="1.6"/>
+  <text x="205.5" y="65" fill="var(--svg-blue)" font-size="8.5" font-weight="600">0.017</text>
 
-  <!-- ESP32-C3: 5.72 (filled circle) -->
-  <circle cx="315.54" cy="80" r="3.6" fill="currentColor" stroke="currentColor" stroke-width="1"/>
-  <text x="308.5" y="83" text-anchor="end" fill="currentColor" font-size="8.5">5.72</text>
+  <!-- ESP32-S3: 0.22 -> log10 = -0.6576 -> +3 = 2.3424 -> x = 265.7 -->
+  <circle cx="265.7" cy="81" r="4.5" fill="var(--svg-teal)" stroke="var(--surface)" stroke-width="1"/>
+  <text x="274" y="84" fill="var(--svg-teal)" font-size="9" font-weight="800">0.22（実機・RT）</text>
+
+  <!-- ESP32-C3: 5.72 -> log10 = 0.7574 -> +3 = 3.7574 -> x = 352.5 -->
+  <circle cx="352.5" cy="100" r="4.5" fill="var(--svg-orange)" stroke="var(--surface)" stroke-width="1"/>
+  <text x="345" y="103" text-anchor="end" fill="var(--svg-orange)" font-size="9" font-weight="800">5.72（実機）</text>
+
+  <!-- 凡例 -->
+  <circle cx="130" cy="150" r="3.2" fill="var(--svg-teal)"/>
+  <text x="137" y="153" font-size="8" fill="var(--muted)">塗りつぶし：マイコン実機</text>
+  <circle cx="248" cy="150" r="3.2" fill="var(--surface)" stroke="var(--svg-blue)" stroke-width="1.4"/>
+  <text x="255" y="153" font-size="8" fill="var(--muted)">白抜き：デスクトップ移植性確認</text>
 </svg>
 <figcaption><strong>図 3</strong>: 検証済み実行ターゲット全体における最終合成スループット。生の計算時間 / 音声長は、ホスト C で 6.50 ms / 1.556 s、WASM/Node で 0.079 s / 4.539 s（いずれも M3 Pro 上の 5 回実行中央値）、ESP32-S3 で 1.021 s / 4.539 s、ESP32-C3 で 8.900 s / 1.556 s である。塗りつぶしマーカーは実機ボード、白抜きマーカーはデスクトップでの移植性確認でありマイコン結果ではない。</figcaption>
 </figure>
 
-<p id="S5.p4.1">スカラーかつ FPU を持たない RV32IMC の C3 ではボトルネックが異なり、int8 MAC 演算ではなく浮動小数点の補助コードが実行時間を支配する。これをブロック単位スケーリング int32 iFFT、活性化テーブル、整数再量子化および位相計算、固定小数点振幅計算に置き換えることで、相関係数 0.98 の閾値を維持しつつ RTF を 12.01 から 5.72 へ削減した。それでもなお、C3 はオフライン用途のターゲットにとどまる。同じ重みとコアは WebAssembly のゴールデンテストを相関係数 0.987 で通過する。ホストおよび WebAssembly の計測値は移植性を示す目的のみで図 <a href="#S5.F3">3</a> に掲載している。RVV カーネルは QEMU 上で 200/200 のビット完全一致テストを通過し、RP2040 移植版もコンパイルに通るが、いずれも実シリコン上での合成時間実測は行っていない。</p>
+<p id="S5.p4.1">スカラーかつ FPU を持たない RV32IMC の C3 ではボトルネックが異なり、int8 MAC 演算ではなく浮動小数点の補助コードが実行時間を支配する。これをブロック単位スケーリング int32 iFFT、活性化テーブル、整数再量子化および位相計算、固定小数点振幅計算に置き換えることで、相関係数 0.98 の閾値を維持しつつ RTF を <strong>12.01 → 5.72</strong> へ削減した。それでもなお、C3 はオフライン用途のターゲットにとどまる。</p>
+<p>同じ重みとコアは WebAssembly のゴールデンテストを相関係数 0.987 で通過する（ホストおよび WebAssembly の計測値は移植性を示す目的のみで図 <a href="#S5.F3">3</a> に掲載）。RVV カーネルは QEMU 上で 200/200 のビット完全一致テストを通過し、RP2040 移植版もコンパイルに通るが、いずれも実シリコン上での合成時間実測は行っていない。</p>
 </section>
 
 <section id="S6"><h2>VI 制約事項</h2>
-<p id="S6.p1.1">本結果を解釈するうえで、いくつかの制約事項が重要となる。第 1 に、組み込みモデルの品質ギャップは依然として大きく聴感上も明確である。その SCOREQ は 2.54 であり、Kristin 教師の 4.68 と比較して低い。1.396M の Kristin 診断モデルはこの差の大部分を縮めるが、その歯擦音修復手法はまだ組み込み c-line には移植されていない。Amy 高品質パッケージは別の教師を用いておりマイコン上で実行していないため、統制されたマイコン向けスケーリングの根拠とはならない。したがって、報告したハードウェア上の品質と速度の測定値はすべて Kristin 固有のものである。</p>
-<p id="S6.p2.1">第 2 に、ベトナム語とインドネシア語の公開版は、独立した教師・重み・フロントエンドで同じレシピを再学習できることを示しているが、言語間で比較可能な知覚評価実験はまだ実施していない。英語の自動評価ゲートは 24 文のみであり、学習済み品質予測器は統制された MOS 主観評価の代わりにはならない。また、信頼区間や消費電力・エネルギー測定も欠いている。最後に、リアルタイム動作を実測できたターゲットは ESP32-S3 のみであり、Arm およびベクトル RISC-V の結果は予測またはエミュレーション確認にとどまる。さらに、オンチップで単独動作する eSpeak フロントエンドには実用上のギャップがあり、フロントエンドのバージョンとテキスト正規化の差異により、エンドツーエンド WER がデスクトップ版 eSpeak での 15.8% から 18.5% へ上昇する。</p>
+<div class="sec-point"><strong>この節のポイント：</strong>(1) 組み込み版の音質ギャップと歯擦音修復の未移植、(2) 24 文の自動評価のみで主観 MOS や消費電力測定がない点、(3) リアルタイム実測は ESP32-S3 のみでオンチップ eSpeak の WER 劣化がある点、を明示している。</div>
+
+<p id="S6.p1.1">本結果を解釈するうえで、いくつかの制約事項が重要となる。</p>
+<ol class="detail-list">
+  <li><strong>組み込みモデルの品質ギャップ</strong>：組み込み版の SCOREQ は 2.54 であり、Kristin 教師の 4.68 と比較して聴感上も明確な差がある。1.396M の Kristin 診断モデルはこの差の大部分を縮めるが、その歯擦音修復手法はまだ組み込み c-line には移植されていない。また Amy 高品質パッケージは別教師でありマイコン上で実行していないため、統制されたマイコン向けスケーリングの根拠とはならない（ハードウェア実測はすべて Kristin 固有）。</li>
+  <li><strong>評価規模と未測定項目</strong>：ベトナム語とインドネシア語の公開版は同じレシピの再学習可能性を示すが、言語間比較の知覚評価はまだ未実施。英語の自動評価ゲートも 24 文のみであり、自動予測器は統制された MOS 主観評価の代わりにはならない。信頼区間や消費電力・エネルギー測定も欠いている。</li>
+  <li><strong>ターゲット範囲とフロントエンドの差</strong>：リアルタイム動作を実測できたターゲットは ESP32-S3 のみであり、Arm およびベクトル RISC-V の結果は予測またはエミュレーション確認にとどまる。さらに、オンチップ単独動作の eSpeak フロントエンドではバージョンとテキスト正規化の差異により、エンドツーエンド WER がデスクトップ版 eSpeak での 15.8% から 18.5% へ上昇する。</li>
+</ol>
 </section>
 
 <section id="S7"><h2>VII 結論</h2>
-<p id="S7.p1.1">567,008 パラメータ、679,832 バイトの計算グラフは、NPU を持たない汎用 ESP32-S3 上で完全なニューラル TTS 経路が実時間の $0.22\times$ で動作し得ることを実証した。同時に、その配備に伴う品質上の代償も明確になった。未知テキストでの SCOREQ は 2.54 であり、Kristin 教師を大きく下回る。統制された Kristin 比較において、残存する品質劣化の大部分はデコーダ容量に起因する。別途学習した Amy パッケージはより大きな予算で到達可能な品質を示しており、1,454,284 パラメータで 4.13、1,834,380 パラメータで 4.16 を達成する。</p>
+<p id="S7.p1.1"><strong>567,008 パラメータ、679,832 バイト</strong>の計算グラフは、NPU を持たない汎用 ESP32-S3 上で完全なニューラル TTS 経路が実時間の <strong>$0.22\times$</strong> で動作し得ることを実証した。同時に、その配備に伴う品質上の代償（未知テキスト SCOREQ 2.54）も明確になった。統制された Kristin 比較において、残存する品質劣化の大部分は<strong>デコーダ容量</strong>に起因する。別途学習した Amy パッケージはより大きな予算で到達可能な品質を示しており、1,454,284 パラメータで 4.13、1,834,380 パラメータで 4.16 を達成する。</p>
 <p id="S7.p2.1">本稿で定めた境界条件—外部 G2P を除外し、推論時のすべてのニューラルテンソルを含め、実機マイコンでの時間計測を必須とする—のもとでは、これは我々の知る限り、ニューラルアクセラレータのない汎用マイコン上でリアルタイム動作が実証された最小の完全なニューラル TTS グラフである。これは可能な最小モデルに関する理論的主張ではなく、実証的な配備上の主張である。明示的な潜在インタフェースと、継続長・潜在・波形・敵対的・結合の各目的関数は、各 VITS 教師から生徒モデルへ至る再現可能な手順を提供する。多様なテキストでの評価と、聴取で欠陥が見つかった際の音素レベル解析を組み合わせることで、集約スコアが破綻を覆い隠すのを防げる。同様に重要な点として、公開した成果物は各教師、そのフロントエンド、生徒重み、およびその生徒を測定したハードウェアの対応関係を厳密に保持している。</p>
 </section>
 

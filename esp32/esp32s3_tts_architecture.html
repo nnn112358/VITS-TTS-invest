@@ -1,0 +1,1662 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ESP32-S3 向け TTS アーキテクチャ分析 — sanoTTS-jp / MakoTalk / esp-tts (esp-sr)</title>
+<style>
+*, *::before, *::after { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html { color-scheme: light dark; }
+html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; }
+.bh {
+  --bg: #fff; --surface: #fff; --fg: #0b0b0b; --muted: #6b6b6b; --line: #e5e5e5; --op: #f5f5f5; --rule: #cfcfcf; --pane-head: #fafafa;
+  --accent: #ffc83d; --accent-soft: #fff3c4; --accent-ink: #8a5a00; --hot: #ececec; --str: #a85f58;
+  --ser1: #2370cd; --ser2: #d0661f;
+  --sans: system-ui, -apple-system, "Segoe UI", Inter, "Hiragino Sans", "Noto Sans JP", sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  --embedding: #c4466a; --embedding-soft: #fcdde3; --attention: #7c4dba; --attention-soft: #ece4f7;
+  --router: #c25a17; --router-soft: #fbe2d2; --ff: #2f7fb5; --ff-soft: #d3eaf7; --conv: #4c8a34; --conv-soft: #dcefd3;
+  --norm: #7d796f; --norm-soft: #eeece6; --output: #23877b; --output-soft: #d4efe9; --structure: #7a7a7a; --structure-soft: #ececec;
+  color: var(--fg); background: var(--bg); font: 14px/1.5 var(--sans);
+  position: fixed; inset: 0; display: flex; flex-direction: column;
+}
+@media (prefers-color-scheme: dark) {
+  .bh {
+    --bg: #0b0b0b; --surface: #0b0b0b; --fg: #f5f5f5; --muted: #a3a3a3; --line: #262626; --op: #171717; --rule: #3d3d3d; --pane-head: #111;
+    --accent-soft: #3a2e0a; --accent-ink: #ffd666; --hot: #262626; --str: #d9a39d;
+    --embedding: #f08aa6; --embedding-soft: #3a1a24; --attention: #b896e8; --attention-soft: #2c2140;
+    --router: #f08a4a; --router-soft: #3b2214; --ff: #6fb6e6; --ff-soft: #10283a; --conv: #86c96b; --conv-soft: #182e12;
+    --ser1: #6aabf1; --ser2: #f08a4a;
+    --norm: #a8a396; --norm-soft: #23211d; --output: #5cc6b6; --output-soft: #0f2e2a; --structure: #a3a3a3; --structure-soft: #1f1f1f;
+  }
+}
+.fam-embedding { --fam: var(--embedding); --soft: var(--embedding-soft); }
+.fam-attention { --fam: var(--attention); --soft: var(--attention-soft); }
+.fam-router { --fam: var(--router); --soft: var(--router-soft); }
+.fam-ff { --fam: var(--ff); --soft: var(--ff-soft); }
+.fam-conv { --fam: var(--conv); --soft: var(--conv-soft); }
+.fam-norm { --fam: var(--norm); --soft: var(--norm-soft); }
+.fam-output { --fam: var(--output); --soft: var(--output-soft); }
+.fam-structure { --fam: var(--structure); --soft: var(--structure-soft); }
+
+.split { flex: 1; min-width: 0; min-height: 0; display: flex; }
+.split.column { flex-direction: column; }
+.part { min-width: 0; min-height: 0; display: flex; flex-direction: column; overflow: hidden; position: relative; }
+.divider { flex: none; width: 1px; background: var(--rule); cursor: col-resize; touch-action: none; position: relative; z-index: 5; }
+.divider::after { content: ""; position: absolute; inset: 0 -4px; }
+.split.column > .divider { height: 1px; width: auto; cursor: row-resize; }
+.split.column > .divider::after { inset: -4px 0; }
+.divider:hover, .divider.dragging { background: var(--accent-ink); }
+.tools { display: contents; }
+.tabs, .peek, .walk { display: none; }
+
+.bar { flex: none; display: flex; align-items: center; flex-wrap: wrap; gap: 5px 6px; padding: 6px 10px; background: var(--pane-head); border-bottom: 1px solid var(--line); z-index: 6; }
+button { font-family: var(--sans); }
+button:focus-visible, .canvas:focus-visible, a:focus-visible { outline: 2px solid var(--accent-ink); outline-offset: 1px; }
+.canvas:focus-visible { outline-offset: -2px; }
+.btn { font: 500 11px var(--sans); color: var(--fg); background: var(--surface); border: 1px solid var(--line); border-radius: 999px; padding: 2px 9px; height: 23px; cursor: pointer; white-space: nowrap; }
+.btn:hover { background: var(--op); border-color: var(--rule); }
+.btn.active { background: var(--accent-soft); border-color: var(--accent); font-weight: 600; }
+.btn:disabled { opacity: .4; cursor: default; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 999px; overflow: hidden; background: var(--surface); }
+.seg button { font: 500 11px var(--sans); color: var(--muted); background: transparent; border: 0; padding: 2px 10px; height: 22px; cursor: pointer; white-space: nowrap; }
+.seg button + button { border-left: 1px solid var(--line); }
+.seg button.active { background: var(--fg); color: var(--bg); font-weight: 600; }
+.seg.mode button.active { background: var(--embedding); color: var(--bg); }
+.seg.mode button[data-mode="makotalk"].active { background: var(--conv); color: var(--bg); }
+.seg.mode button[data-mode="esptts"].active { background: var(--ff); color: var(--bg); }
+.push { margin-left: auto; }
+.title { font: 700 13px var(--sans); margin: 0 4px 0 0; white-space: nowrap; }
+
+/* ---------- 図 ---------- */
+.canvas { flex: 1; min-height: 0; overflow: auto; padding: 10px; }
+.canvas svg { display: block; margin: 0 auto; user-select: none; -webkit-user-select: none; font-family: var(--sans); }
+.edge { fill: none; stroke: var(--muted); stroke-width: 1.3px; }
+.edge.skip { stroke: var(--fg); stroke-dasharray: 3 2.5; }
+.edge.cross { stroke: var(--embedding); stroke-width: 1.5px; }
+.edge.rail { stroke: var(--output); stroke-width: 1.5px; }
+.ah { fill: var(--muted); } .ah.skip { fill: var(--fg); } .ah.cross { fill: var(--embedding); } .ah.rail { fill: var(--output); }
+.elab { font: 600 10px var(--mono); fill: var(--muted); paint-order: stroke; stroke: var(--bg); stroke-width: 5px; stroke-linejoin: round; }
+.elab.cross { fill: var(--embedding); } .elab.rail { fill: var(--output); }
+.col-h { font: 700 10.5px var(--sans); fill: var(--muted); }
+.io { font: italic 13px var(--sans); fill: var(--fg); }
+.io-s { font: 10px var(--mono); fill: var(--muted); }
+.nd { cursor: pointer; }
+.nd .face { fill: var(--soft); stroke: var(--fam); stroke-width: 1.4px; }
+.nd.op .face { fill: var(--surface); stroke-width: 1.1px; }
+.nd:not(.lit):hover > .face { fill: color-mix(in srgb, var(--soft) 45%, var(--hot)); }
+.nd.lit > .face { fill: var(--accent-soft); stroke: var(--fg); stroke-width: 2.2px; }
+.nd .lab { font: 600 12.5px var(--sans); fill: var(--fg); }
+.nd.op .lab { font: 600 11px var(--mono); }
+.nd .sub { font: 10px var(--mono); fill: var(--muted); }
+.nd .bdg { font: 700 10px var(--mono); fill: var(--fam); }
+.tgl { cursor: pointer; }
+.tgl rect { fill: var(--surface); stroke: var(--fam); stroke-width: 1px; }
+.tgl path { stroke: var(--fam); stroke-width: 1.6px; fill: none; }
+.tgl:hover rect { fill: var(--accent-soft); }
+.grp > .frame { fill: color-mix(in srgb, var(--soft) 14%, var(--surface)); stroke: var(--fam); stroke-width: 1.4px; }
+.grp.virt > .frame { stroke-dasharray: 5 3; }
+.grp > .head { cursor: pointer; }
+.grp > .head .face { fill: var(--soft); stroke: none; }
+.grp > .head:hover .face { fill: color-mix(in srgb, var(--soft) 45%, var(--hot)); }
+.grp > .head .lab { font: 600 12.5px var(--sans); fill: var(--fg); }
+.grp > .head .bdg { font: 700 10px var(--mono); fill: var(--fam); }
+.grp.lit > .frame { stroke: var(--fg); stroke-width: 2.2px; stroke-dasharray: none; }
+.grp.lit > .head .face { fill: var(--accent-soft); }
+.hw-tag { font: 600 9.5px var(--mono); fill: var(--muted); }
+
+/* ---------- コード ---------- */
+.code { flex: 1; min-height: 0; overflow: auto; background: var(--surface); outline: none; }
+.code pre { margin: 0; padding: 4px 0 12px; font: 11.5px/1.6 var(--mono); min-width: max-content; }
+.ln { display: flex; white-space: pre; border-left: 3px solid transparent; padding-right: 16px; align-items: baseline; }
+.ln .no { flex: none; width: 3.6em; padding-right: 10px; text-align: right; color: var(--muted); user-select: none; -webkit-user-select: none; }
+.ln.link { cursor: pointer; }
+.ln.link:hover { background: var(--hot); }
+.ln.sel { background: var(--accent-soft); border-left-color: var(--accent); }
+.ln .shp { color: var(--output); margin-left: 16px; font-size: 10.5px; user-select: none; -webkit-user-select: none; }
+.ln .tg { margin-left: 8px; padding: 0 6px; font: 600 10.5px/16px var(--sans); color: var(--ff); border: 1px solid color-mix(in srgb, var(--ff) 40%, transparent); border-radius: 4px; background: var(--surface); cursor: pointer; }
+.ln .tg:hover { background: var(--accent-soft); color: var(--fg); border-color: var(--accent); }
+.blk { border-left: 3px solid var(--fam); margin: 2px 0 4px; background: color-mix(in srgb, var(--soft) 16%, var(--surface)); }
+.blk-h { display: flex; align-items: center; gap: 8px; padding: 2px 10px; font: 600 11px var(--mono); background: var(--soft); white-space: pre; }
+.blk-h .tg { font: 600 10.5px/16px var(--sans); padding: 0 6px; border: 1px solid var(--line); border-radius: 4px; background: var(--surface); color: var(--fg); cursor: pointer; }
+.sec-h { padding: 5px 12px; font: 700 11.5px var(--mono); background: var(--op); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); margin-top: 8px; display: flex; align-items: center; gap: 8px; }
+.sec-h:first-child { margin-top: -4px; border-top: 0; }
+.sec-h .meta { color: var(--muted); font-weight: 400; font-size: 10.5px; }
+.c { color: var(--muted); font-style: italic; }
+.k { color: var(--accent-ink); font-weight: 600; }
+.f { color: var(--ff); font-weight: 600; }
+.s { color: var(--str); }
+.t { color: var(--attention); }
+
+/* ---------- 詳細 ---------- */
+.detail { flex: 1; min-height: 0; overflow: hidden auto; scrollbar-gutter: stable; padding: 10px 14px 18px; font-size: 12.5px; }
+.crumb { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; font: 11px var(--mono); color: var(--muted); margin-bottom: 6px; }
+.crumb button { font: inherit; background: none; border: 0; color: var(--ff); cursor: pointer; padding: 1px 3px; border-radius: 3px; }
+.crumb button:hover { background: var(--op); text-decoration: underline; }
+.hd { display: flex; align-items: center; flex-wrap: wrap; gap: 5px 8px; }
+.hd h2 { margin: 0; font: 700 17px/1.35 var(--sans); }
+.pill { font: 600 10.5px var(--mono); padding: 1px 8px; border-radius: 999px; background: var(--soft, var(--op)); color: var(--fam, var(--fg)); border: 1px solid color-mix(in srgb, var(--fam, var(--rule)) 40%, transparent); }
+.detail code { font: 11.5px var(--mono); background: var(--op); padding: 0 3px; border-radius: 3px; }
+.kv { border-collapse: collapse; width: 100%; max-width: 860px; }
+.kv th { text-align: left; font: 600 11px/1.6 var(--sans); color: var(--muted); padding: 6px 12px 6px 0; vertical-align: top; white-space: nowrap; width: 1%; border-top: 1px solid var(--line); }
+.kv td { padding: 6px 0; border-top: 1px solid var(--line); vertical-align: top; font: 11.5px/1.65 var(--mono); overflow-wrap: anywhere; }
+.kv td.txt { font-family: var(--sans); }
+.kv a { color: var(--ff); text-decoration: none; } .kv a:hover { text-decoration: underline; }
+.kv .v { color: var(--muted); }
+.chips { display: flex; flex-wrap: wrap; gap: 5px; }
+.chip { font: 600 11px var(--sans); padding: 2px 8px; border-radius: 6px; border: 1px solid color-mix(in srgb, var(--fam) 50%, var(--line)); background: var(--soft); color: var(--fg); cursor: pointer; }
+.chip:hover { border-color: var(--fg); }
+
+/* ---------- わかりやすい説明 ---------- */
+.easy { max-width: 100ch; margin: 8px 0 12px; line-height: 1.8; }
+.easy .what { font-size: 14.5px; margin: 0 0 8px; font-weight: 600; }
+.easy dl { display: grid; grid-template-columns: max-content 1fr; gap: 5px 12px; margin: 0; font-size: 13px; }
+.easy dt { font-weight: 700; color: var(--muted); }
+.easy dd { margin: 0; }
+.memo { font-family: var(--sans); line-height: 1.7; }
+
+/* ---------- リソースメーター ---------- */
+.meters { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 8px; margin: 10px 0 14px; max-width: 860px; }
+.meter { border: 1px solid var(--line); background: var(--pane-head); border-radius: 8px; padding: 7px 10px; }
+.meter-h { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 2px 8px; font: 600 11px var(--sans); color: var(--muted); margin-bottom: 4px; }
+.meter-v { font: 700 12px var(--mono); color: var(--fg); }
+.meter-bar { height: 6px; border-radius: 999px; background: var(--line); overflow: hidden; }
+.meter-bar i { display: block; height: 100%; border-radius: 999px; background: var(--fam, var(--ff)); }
+.meter-sub { font: 10.5px var(--sans); color: var(--muted); margin-top: 3px; }
+
+/* ---------- 比較ビュー ---------- */
+.cmp-wrap { flex: 1; min-height: 0; overflow: auto; padding: 16px 20px 28px; background: var(--bg); }
+.cmp-inner { max-width: 1180px; margin: 0 auto; }
+.cmp-inner h2 { margin: 0 0 6px; font-size: 20px; }
+.cmp-lead { margin: 0 0 16px; color: var(--muted); font-size: 13.5px; line-height: 1.7; }
+.cmp-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 12px; margin-bottom: 18px; }
+.cmp-card { border: 1px solid var(--line); border-top: 3px solid var(--fam); border-radius: 10px; padding: 12px 14px; background: var(--pane-head); display: flex; flex-direction: column; gap: 6px; }
+.cmp-card h3 { margin: 0; font-size: 15px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.cmp-card p { margin: 0; font-size: 12.5px; line-height: 1.65; color: var(--muted); }
+.cmp-card .go { align-self: flex-start; margin-top: auto; }
+.cmp-tbl-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 10px; margin-bottom: 18px; }
+.cmp-tbl { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.cmp-tbl th, .cmp-tbl td { padding: 9px 12px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; line-height: 1.6; }
+.cmp-tbl thead th { background: var(--pane-head); font-weight: 700; position: sticky; top: 0; }
+.cmp-tbl tbody th { background: color-mix(in srgb, var(--pane-head) 60%, var(--bg)); white-space: nowrap; color: var(--muted); font-size: 12px; width: 15%; }
+.cmp-tbl tr:last-child th, .cmp-tbl tr:last-child td { border-bottom: 0; }
+.tag { display: inline-block; font: 600 10.5px var(--mono); padding: 1px 6px; border-radius: 4px; background: var(--op); border: 1px solid var(--line); margin-right: 4px; }
+.mem-viz { border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; background: var(--pane-head); margin-bottom: 18px; }
+.mem-viz h3 { margin: 0 0 10px; font-size: 14px; }
+.mem-row { display: grid; grid-template-columns: 125px 1fr 110px; gap: 10px; align-items: center; margin-bottom: 8px; font-size: 12px; }
+.mem-row:last-child { margin-bottom: 0; }
+.mem-track { height: 22px; background: var(--op); border: 1px solid var(--line); border-radius: 6px; overflow: hidden; display: flex; }
+.mem-seg { height: 100%; display: flex; align-items: center; justify-content: center; font: 600 10px var(--mono); color: #fff; white-space: nowrap; overflow: hidden; padding: 0 4px; }
+.guide-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
+.guide-box { border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; background: var(--surface); }
+.guide-box h4 { margin: 0 0 6px; font-size: 13.5px; }
+.guide-box ul { margin: 0; padding-left: 18px; font-size: 12.5px; line-height: 1.7; color: var(--muted); }
+
+.foot { flex: none; font: 11px/1.45 var(--sans); color: var(--muted); padding: 5px 12px; background: var(--pane-head); border-top: 1px solid var(--line); }
+.foot a { color: var(--ff); text-decoration: none; }
+
+/* ---------- スマホ ---------- */
+@media (max-width: 820px), (max-width: 1000px) and (max-height: 520px) {
+  html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+  button, a, .nd, .grp, .ln { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+  #split { display: block; position: relative; }
+  #pane-right, #rsplit { display: contents; }
+  .divider, .foot { display: none; }
+  #pane-left, #pane-code, #pane-detail { position: absolute; inset: 0; visibility: hidden; }
+  .bh[data-tab="dia"] #pane-left, .bh[data-tab="detail"] #pane-detail, .bh[data-tab="code"] #pane-code { visibility: visible; }
+  .bar { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding: 7px 12px; gap: 8px; }
+  .bar::-webkit-scrollbar { display: none; }
+  .bar > *, .tools > * { flex: none; }
+  #pane-left > .bar { flex-wrap: wrap; overflow: visible; padding-bottom: 0; }
+  .title { font-size: 14px; flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .tools { display: flex; gap: 8px; flex: none; width: calc(100% + 24px); margin: 0 -12px; padding: 0 12px 7px; overflow-x: auto; scrollbar-width: none; }
+  .push { margin-left: 0; }
+  .btn { font-size: 12.5px; height: 32px; padding: 0 12px; }
+  .seg button { font-size: 12.5px; height: 30px; padding: 0 11px; }
+  .peek { display: flex; flex-direction: column; gap: 8px; flex: none; padding: 10px 14px 11px; border-top: 1px solid var(--rule); background: var(--surface); z-index: 6; }
+  .peek b { font-size: 14.5px; }
+  .peek p { margin: 3px 0 0; font-size: 13px; line-height: 1.5; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+  .peek .act, .walk { display: flex; gap: 8px; }
+  .peek .act button, .walk button { flex: 1; height: 38px; border-radius: 9px; border: 1px solid var(--rule); background: var(--surface); color: var(--fg); font: 600 13px var(--sans); cursor: pointer; }
+  .peek .act button.main { background: var(--accent-soft); border-color: var(--accent); }
+  .walk { flex: none; padding: 8px 14px; border-top: 1px solid var(--line); background: var(--pane-head); }
+  .tabs { display: flex; flex: none; border-top: 1px solid var(--rule); background: var(--pane-head); z-index: 8; }
+  .tabs button { flex: 1; height: 48px; border: 0; border-top: 3px solid transparent; background: none; color: var(--muted); font: 600 13.5px var(--sans); cursor: pointer; }
+  .tabs button.active { color: var(--fg); border-top-color: var(--accent); background: var(--surface); }
+  .easy dl { display: block; } .easy dd { margin: 0 0 10px; }
+  .kv, .kv tbody, .kv tr, .kv th, .kv td { display: block; width: auto; }
+  .kv th { padding: 8px 0 1px; } .kv td { padding: 0 0 8px; border-top: 0; }
+  .mem-row { grid-template-columns: 95px 1fr 80px; font-size: 11px; }
+}
+</style>
+</head>
+<body>
+<div class="bh" data-tab="dia">
+  <div class="bar" id="top-bar">
+    <h1 class="title">ESP32-S3 向け TTS アーキテクチャ分析</h1>
+    <span class="seg mode" role="group" aria-label="対象 TTS の切り替え">
+      <button type="button" data-mode="sanotts_jp">sanoTTS-jp</button><button type="button" data-mode="makotalk">MakoTalk</button><button type="button" data-mode="esptts">esp-tts (esp-sr)</button>
+    </span>
+    <button type="button" class="btn" id="b-cmp">比較マトリクス</button>
+    <div class="tools" id="dia-tools">
+      <button type="button" class="btn" id="b-all" title="選択した部品を末端まで全部開く">選択を全部開く</button>
+      <button type="button" class="btn" id="b-none">全部閉じる</button>
+      <span class="seg push" role="group" aria-label="拡大縮小">
+        <button type="button" id="z-out" aria-label="縮小">−</button><button type="button" id="z-fit" title="図を枠の幅に合わせる">幅</button><button type="button" id="z-in" aria-label="拡大">＋</button>
+      </span>
+    </div>
+  </div>
+
+  <!-- 3ペイン構成（sanotts_architecture.html ベース） -->
+  <div class="split" id="split">
+    <div class="part" id="pane-left" style="flex: .47 1 0">
+      <div class="canvas" id="canvas" tabindex="0" aria-label="アーキテクチャ構成図。矢印キーで移動、Enter で開閉"></div>
+      <div class="peek" id="peek"></div>
+    </div>
+    <div class="divider" id="divider" role="separator" aria-orientation="vertical"></div>
+    <div class="part" id="pane-right" style="flex: .53 1 0">
+      <div class="split column" id="rsplit">
+        <div class="part" id="pane-code" style="flex: .43 1 0">
+          <div class="bar">
+            <span class="seg" role="group" aria-label="コードの表示">
+              <button type="button" data-view="nest">入れ子で表示</button><button type="button" data-view="file">ファイル全体</button>
+            </span>
+            <button type="button" class="btn" id="b-shape">形・サイズを表示</button>
+            <span id="file-name" style="font:11px var(--mono);color:var(--muted)"></span>
+          </div>
+          <div class="code" id="code" tabindex="0" aria-label="実装コード"></div>
+        </div>
+        <div class="divider" id="hdivider" role="separator" aria-orientation="horizontal"></div>
+        <div class="part" id="pane-detail" style="flex: .57 1 0">
+          <div class="detail" id="detail"></div>
+          <div class="walk"><button type="button" id="w-prev">← 前の箱</button><button type="button" id="w-next">次の箱 →</button></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 比較マトリクスビュー -->
+  <div class="cmp-wrap" id="cmp-view" hidden></div>
+
+  <div class="foot" id="foot"></div>
+  <nav class="tabs" id="tabs" aria-label="表示の切り替え">
+    <button type="button" data-tab="dia">図</button><button type="button" data-tab="detail">説明</button><button type="button" data-tab="code">コード</button>
+  </nav>
+</div>
+
+<script>
+"use strict";
+
+/* ============================================================================
+ * データ定義: sanoTTS-jp / MakoTalk / esp-tts (esp-sr)
+ * ========================================================================== */
+const MODELS = {
+  sanotts_jp: {
+    id: "sanotts_jp",
+    name: "sanoTTS-jp",
+    subtitle: "559K パラメータ蒸留ニューラル TTS + FSD-iSTFT + C99/PIE SIMD",
+    repo: "ayutaz/sanoTTS-jp",
+    repoUrl: "https://github.com/ayutaz/sanoTTS-jp",
+    license: "コード: MIT / 重み: LicenseRef-sanoTTS-jp-Model-1.0（つくよみちゃん由来・帰属必須）",
+    summary: "PiperPlus (MB-iSTFT-VITS2) を教師として Duration(33K) / Acoustic(195K) / FSD-iSTFT Decoder(331K) の 3 生徒に蒸留。W8A8 int8 量子化＋ESP32-S3 PIE SIMD＋固定アリーナ(139 KB)で定常 xRT 0.473 を達成。",
+    cols: [
+      {
+        title: "フロントエンド・辞書（Flash mmap / 0 B 作業領域）",
+        in: ["UTF-8 日本語テキスト", "漢字かな交じり文 or かな+アクセント"],
+        out: ["音素 ID 列 ids[n_ids]", "57 音素閉包（アクセント記号含む）"],
+        ids: ["g2p"]
+      },
+      {
+        title: "C99 ニューラル推論 & ストリーミング合成（DIRAM 211 KB）",
+        in: ["音素 ID 列 + int8 重み (Flash 654 KB)", "malloc 0 回・固定アリーナ 139,264 B"],
+        out: ["22.05 kHz / 16-bit PCM", "定常 xRT 0.473 · アンダーラン 0"],
+        ids: ["dur", "stream", "i2s"]
+      }
+    ],
+    links: [
+      ["g2p", "dur", "ids [n_ids]", "cross"],
+      ["g2p", "stream", "ids + pos", "cross"],
+      ["dur", "stream", "d_hat, n_frames", "rail"]
+    ],
+    src: {
+      "esp32/main/tts_pipeline.c": [
+        "// sanoTTS-jp ESP32-S3 推論・ストリーミング全体フロー（csrc/ 実コード構造の要約）",
+        "saan_status tts_say_utf8(const saan_weights *w, const jdict_t *dict, const char *utf8) {",
+        "  int32_t ids[512]; int32_t n_ids = 0;",
+        "  // 1. 入力分類とオンデバイス G2P（かな経路 877B / 漢字辞書 13.7MB mmap）",
+        "  saan_route route = saan_g2p_classify(utf8);",
+        "  if (route == SAAN_ROUTE_KANJI) {",
+        "    // Viterbi 形態素解析 + NJD 規則 + アクセント結合 → かな中間表現",
+        "    char kana[1024];",
+        "    jdict_text_to_kana(dict, utf8, kana, sizeof(kana));",
+        "    n_ids = saan_kana_to_ids(kana, ids, 512);",
+        "  } else {",
+        "    // かな + アクセント記号 ([ ] # °) を 877B テーブルで直接 57 音素IDへ",
+        "    n_ids = saan_kana_to_ids(utf8, ids, 512);",
+        "  }",
+        "",
+        "  // 2. Duration Predictor Dα を一括実行し、全フレーム数 n_frames を確定",
+        "  saan_stream st;",
+        "  saan_arena_reset(&g_arena); // 固定 139,264 B（malloc 一切なし）",
+        "  saan_stream_init(&st, w, &g_arena, ids, n_ids, 1.2187f);",
+        "",
+        "  // 3. ステート保持型ストリーミング（CH=8 frame / 遅延 36 frame = 0.42s）",
+        "  const float *pcm_ptr = NULL; int32_t n_out = 0;",
+        "  while (saan_stream_pull_ptr(&st, &pcm_ptr, &n_out) == SAAN_OK && n_out > 0) {",
+        "    // ゼロコピーで obuf から int16 変換 → I2S DMA 送信",
+        "    i2s_write_float_to_i16(pcm_ptr, n_out);",
+        "  }",
+        "  return SAAN_OK;",
+        "}"
+      ],
+      "csrc/saanotts_dur.c": [
+        "// Duration Predictor Dα (32,964 params, W8A8 int8)",
+        "void run_duration(const saan_weights *w, const int32_t *ids, int n_ids, int32_t *d_hat) {",
+        "  // Embedding(57 -> 32)",
+        "  embed_lookup(w->dur_emb, ids, n_ids, h);             // [32, T_x]",
+        "  // 3x DurBlock (Conv1d k=5 -> ReLU -> Conv1d k=5 -> LayerNorm -> LayerScale + skip)",
+        "  for (int l = 0; l < 3; l++) {",
+        "    conv1d_k5_i8_pie(h, w->dur_blk[l].c1, tmp);        // [32, T_x] PIE SIMD",
+        "    relu_inplace(tmp);",
+        "    conv1d_k5_i8_pie(tmp, w->dur_blk[l].c2, tmp2);     // [32, T_x]",
+        "    layernorm_ch(tmp2, w->dur_blk[l].ln);",
+        "    layerscale_add(h, tmp2, w->dur_blk[l].gamma);",
+        "  }",
+        "  // Conv1d(32 -> 1) + exp(log_d) * s_v (1.2187) -> clamp [1, 80]",
+        "  conv1d_k1(h, w->dur_proj, log_d);                    // [1, T_x]",
+        "  for (int i = 0; i < n_ids; i++)",
+        "    d_hat[i] = clamp_i32((int32_t)lroundf(expf(log_d[i]) * 1.2187f), 1, 80);",
+        "}"
+      ],
+      "csrc/saanotts_stream.c": [
+        "// ステート保持型チャンク推論（SAAN_CHUNK=8, HALO_AC=20, HALO_DEC=16）",
+        "saan_status step_chunk(saan_stream *st) {",
+        "  // A. Acoustic Aβ (194,736 params): Token(3層) -> LengthReg + PosEmb(88) -> Frame(5層) -> c-line(40ch)",
+        "  length_regulate_chunk(st->tok_h, st->d_hat, st->pos_emb, ac_in);  // [48, CH]",
+        "  for (int l = 0; l < 5; l++) {",
+        "    // 各層が左コンテキスト (k-1)=4 フレームをリング保持（ハロー再計算 0）",
+        "    ac_block_stream_i8_pie(&st->ac_state[l], ac_in, 48);            // [48, CH]",
+        "  }",
+        "  conv1d_k1_i8_pie(ac_in, w->ac_out, c_line);                       // [40, CH] c-line",
+        "",
+        "  // B. FSD-iSTFT Decoder Gγ (331,308 params): ConvNeXt1d x5 + rank-12 FiLM + rank-48 Head",
+        "  conv1d_k3_stream_i8_pie(&st->dec_inp, c_line, dec_h);             // [76, CH]",
+        "  for (int l = 0; l < 5; l++) {",
+        "    dwconv1d_k7_stream(&st->dw_state[l], dec_h, 76);                // Depthwise k=7",
+        "    film_rank12_add(c_line, w->dec_blk[l].film, dec_h);             // 40->12->76",
+        "    pw_mlp_gelu_i8_pie(dec_h, 76, 304, 76, w->dec_blk[l].gamma);    // 4x MLP + LayerScale",
+        "  }",
+        "  // 低ランク出力ヘッド 76 -> 48 -> 1539 (513 mag + 513 cos + 513 sin)",
+        "  conv1d_k1_i8_pie(dec_h, w->head_down, h48);                       // [48, CH]",
+        "  conv1d_k1_i8_pie(h48, w->head_up, spec1539);                      // [1539, CH]",
+        "",
+        "  // C. 1024-pt iFFT + Hann 窓 + Overlap-Add (hop=256) -> obuf[12 hops]",
+        "  for (int t = 0; t < CH; t++) {",
+        "    istft_frame_1024(spec1539[t], st->ola_buf, st->obuf);           // 256 samples/frame",
+        "  }",
+        "  return SAAN_OK;",
+        "}"
+      ]
+    },
+    shapes: {
+      "esp32/main/tts_pipeline.c": {
+        5: "KANJI / KANA / REJECT",
+        9: "438,750 entries (28 B/entry, 13.7 MB mmap)",
+        10: "ids[n_ids] ∈ [0..56], 877 B table",
+        19: "d_hat[n_ids], n_frames = Σd_hat",
+        23: "pcm_ptr -> obuf (ゼロコピー, 2048 samples/pull)"
+      },
+      "csrc/saanotts_dur.c": {
+        4: "[32, T_x] fp32/int8",
+        7: "[32, T_x] (PIE SIMD 8-way MAC)",
+        14: "log_d [1, T_x]",
+        16: "d_hat [T_x] ∈ [1..80]"
+      },
+      "csrc/saanotts_stream.c": {
+        4: "[48, 8] (CH=8 frames)",
+        7: "[48, 8] (左コンテキスト 4 frame 保持)",
+        9: "c_line [40, 8] (86.13 fps)",
+        12: "[76, 8]",
+        14: "[76, 8] (Depthwise k=7, pad=3)",
+        15: "40 -> rank-12 -> 76 FiLM",
+        16: "76 -> 304 -> 76 (GELU LUT)",
+        19: "[48, 8] (rank-48 bottleneck)",
+        20: "[1539, 8] (513×3)",
+        24: "256 samples/frame @ 22.05 kHz"
+      }
+    },
+    tree: {
+      file: "esp32/main/tts_pipeline.c", a: 1, b: 28, title: "tts_say_utf8 (sanoTTS-jp ESP32-S3)",
+      nodes: [
+        {
+          id: "g2p", label: "オンデバイス日本語 G2P", badge: "漢字 13.7MB / かな 877B", fam: "embedding",
+          at: [5, 14], sub: "UTF-8 → 57 音素 ID",
+          easy: [
+            "漢字かな交じり文、またはかな＋アクセント記号の文字列を、57 種類の日本語音素 ID 列に変換します。",
+            "NAIST-JDIC (102 MB) はマイコンに載らないため、TTS 専用の 28 B/entry 圧縮辞書（13.7 MB）を Flash に mmap するか、かな経路ならわずか 877 B のテーブルだけで完結させます。",
+            "両経路とも同じ「かな中間表現（[ 上昇 / ] 下降核 / # 句境界 / ° 無声化）」を経由し、同じ文ならどちらで入力しても出力 PCM が bit 完全一致します。"
+          ],
+          meters: [
+            { k: "Flash 占有", v: "13.7 MB (漢字) / 877 B (かな)", p: 86, sub: "16 MB 板で全 438,750 語収録（4/8 MB 縮小版あり）" },
+            { k: "処理時間", v: "5.5 〜 66.3 ms", p: 18, sub: "MeCab と 1,977/1,977 文完全一致" },
+            { k: "作業 RAM", v: "0 B (かな) / 小スタック", p: 5, sub: "Flash mmap 直接参照で DRAM 消費を抑制" }
+          ],
+          kv: [
+            ["経路判定", "saan_g2p_classify() — KANA / KANJI / REJECT（辞書なしビルドは漢字を拒否）"],
+            ["音素閉包", "57 音素（母音・無声化母音・子音・促音・撥音・アクセント記号 [ ] #）"],
+            ["該当ソース", "csrc/jdict.c, csrc/njd_rules.c, csrc/accent.c, csrc/g2p.c"]
+          ],
+          children: [
+            {
+              id: "g2p/route", label: "saan_g2p_classify", badge: "369 B", fam: "router", op: true, at: [5, 5],
+              easy: [
+                "入力文字列が「かな中間表現」か「漢字を含む自由文」かを判定します。",
+                "辞書を焼いていない 4 MB ボードなどで漢字が来た場合、無意味に読み飛ばさず明示的にエラー理由を返すためです。",
+                "ESP32-S3 では UTF-8 バイト列を 1 パス走査するだけで完了します。"
+              ],
+              kv: [["関数", "saan_g2p_classify(utf8) (csrc/line.c)"]]
+            },
+            {
+              id: "g2p/kanji", label: "漢字辞書・形態素解析", badge: "438,750 語", fam: "embedding", op: true, at: [6, 10],
+              easy: [
+                "Flash に mmap した専用辞書（28 B/entry）で Viterbi 形態素解析・NJD 規則・アクセント結合を行い、かな中間表現を生成します。",
+                "OpenJTalk / NAIST-JDIC の 130 B/entry を 28 B/entry まで圧縮することで 16 MB Flash に収めました。",
+                "実測 25.8 ms（「今日は良い天気ですね。」33 B → 7 形態素）と発声待ち時間にほぼ影響しません。"
+              ],
+              kv: [["メモリ配置", "SPI Flash mmap (13.7 MB)"], ["精度", "MeCab と 1,977/1,977 文一致"]]
+            },
+            {
+              id: "g2p/kana", label: "かな → 57 音素 ID 変換", badge: "877 B Table", fam: "embedding", op: true, at: [11, 14],
+              easy: [
+                "かなとアクセント記号（[ ] # °）を 877 B の静的テーブルで 57 音素 ID 列に変換します。",
+                "作業メモリ 0 B・コード 1,549 B で動くため、最小構成（4 MB Flash 未満）でも単体動作します。",
+                "拗音・長音・無声化母音を決定論的に処理します。"
+              ],
+              kv: [["フットプリント", "Table 877 B / Code 1,549 B / RAM 0 B"]]
+            }
+          ]
+        },
+        {
+          id: "dur", label: "Duration Predictor Dα", badge: "33K params", fam: "router",
+          at: [17, 19], sub: "音素列 → 各音素フレーム数 d_hat",
+          fn: { file: "csrc/saanotts_dur.c", a: 1, b: 17, qual: "run_duration" },
+          easy: [
+            "57 音素列から、各音素を何フレーム（1 フレーム = 11.6 ms）伸ばすかを予測し、発話の総フレーム数 n_frames を最初に確定させます。",
+            "VITS の確率的継続長予測器をわずか 32,964 パラメータの決定論的 1D-Conv ネットへ蒸留しています。",
+            "saan_stream_init() 内で一括実行（実測 ~25 ms）し、一時バッファは即座にアリーナへ返却します。"
+          ],
+          meters: [
+            { k: "パラメータ数", v: "32,964 (5.9%)", p: 6, sub: "全 559K params 中の 5.9%" },
+            { k: "処理時間", v: "~25.3 ms (init 込み)", p: 12, sub: "53 音素 → 106 フレーム (1.23 秒音声)" },
+            { k: "量子化", v: "W8A8 int8 + PIE", p: 80, sub: "ESP32-S3 ベクトル命令で 1D-Conv を高速化" }
+          ],
+          kv: [
+            ["構成", "Emb(57→32) → 3× DurBlock(k=5 Conv×2 + ReLU + LN + LayerScale) → Conv(32→1)"],
+            ["スケール補正", "d_hat = clamp(round(exp(log_d) * 1.2187), 1, 80)"],
+            ["アリーナ管理", "saan_stream_init() が Duration 後に作業領域を巻き戻し再利用"]
+          ],
+          children: [
+            {
+              id: "dur/emb", label: "Embedding (57→32)", fam: "embedding", op: true, at: [3, 4],
+              easy: ["57 音素 ID を 32 次元ベクトルへ埋め込みます。", "語彙を日本語 57 音素に絞ることで Flash を節約しています。", "出力形は [32, T_x] です。"],
+              kv: [["重みサイズ", "57 × 32 = 1,824 params"]]
+            },
+            {
+              id: "dur/blk", label: "DurBlock ×3 (k=5 Conv)", badge: "×3", fam: "conv", op: true, at: [6, 12],
+              easy: ["kernel 5 の 1D 畳み込み 2 層 + ReLU + LayerNorm + LayerScale を 3 段重ねます。", "前後の音素やアクセント核・句境界を見て自然な音素長を決めます。", "ESP32-S3 の PIE SIMD で int8 積和演算を実行します。"],
+              kv: [["演算", "conv1d_k5_i8_pie (32ch → 32ch)"]]
+            },
+            {
+              id: "dur/proj", label: "射影 & 長さキャリブレーション", fam: "router", op: true, at: [14, 16],
+              easy: ["32ch を 1ch に射影して log_d を出し、exp(log_d) * 1.2187 を丸めて 1〜80 フレームに収めます。", "教師モデルの発話総長と一致させるためのスケール補正です。", "ここで確定した d_hat が後段の Length Regulator を駆動します。"],
+              kv: [["補正係数", "s_v = 1.2187 (キャリブレーション済み)"]]
+            }
+          ]
+        },
+        {
+          id: "stream", label: "ステート保持型ストリーミング推論", badge: "Aβ + Gγ + iSTFT", fam: "conv",
+          at: [22, 26], sub: "CH=8 frame / 定常 xRT 0.473",
+          fn: { file: "csrc/saanotts_stream.c", a: 1, b: 27, qual: "step_chunk" },
+          easy: [
+            "Acoustic (Aβ)・FSD Decoder (Gγ)・1024 点 iSTFT を 8 フレーム（92.9 ms 音声）単位のチャンクでパイプライン実行します。",
+            "一括推論は 1.26 MB RAM を要し ESP32-S3 (SRAM 512 KB) に載りません。各畳み込み層が左コンテキスト (k-1) フレームを保持するステート保持型にすることで、ハロー再計算ゼロかつ固定アリーナ 139 KB に収めました。",
+            "一括版と 27,136 サンプルすべて bit 完全一致。代償の受容野遅延は 36 フレーム (0.42 秒) です。"
+          ],
+          meters: [
+            { k: "固定アリーナ", v: "139,264 B (ピーク 115 KB)", p: 54, sub: "静的 DIRAM 合計 211,535 B (プールの 61.9%)" },
+            { k: "定常速度", v: "xRT 0.473 (11.66M cyc/step)", p: 47, sub: "実時間の半分以下の時間で 1 チャンク生成" },
+            { k: "受容野遅延", v: "36 frames (0.42 s)", p: 42, sub: "HALO_AC(20) + HALO_DEC(16) · 発声まで ~369 ms" }
+          ],
+          kv: [
+            ["Flash 重み", "654,032 B (W8A8 int8 量子化, 全 559K params)"],
+            ["メモリ安全性", "malloc 0 回。saan_stream_arena_used() で起動時に確保量を厳密検証"],
+            ["出力リング", "SAAN_OBUF_HOPS = 12 hops (2·CH - LATENCY%CH), ゼロコピー返却"]
+          ],
+          children: [
+            {
+              id: "stream/ac", label: "Acoustic Aβ → c-line (40ch)", badge: "195K params", fam: "ff", op: true, at: [3, 9],
+              easy: [
+                "音素特徴を継続長 d_hat だけ引き伸ばし（Length Regulator）＋音素内位置埋め込み (88) を足し、5 層の 48ch 残差 Conv で 40 次元潜在 c-line を作ります。",
+                "教師の 192ch 潜在 z を 40ch 契約インターフェース (c-line) へ圧縮することで、計算量とバッファを大幅削減しています。",
+                "フレーム段 5 層（各 k=5×2）はそれぞれ左コンテキストをリング保持し、ハロー合計 20 フレームを持ちます。"
+              ],
+              kv: [["パラメータ", "194,736 (34.8%)"], ["フレームレート", "86.13 fps (22050 / 256)"]]
+            },
+            {
+              id: "stream/dec", label: "FSD Decoder Gγ (ConvNeXt1d + FiLM)", badge: "331K params", fam: "conv", op: true, at: [11, 20],
+              easy: [
+                "40ch の c-line から、5 層の ConvNeXt1d (dw k=7 + rank-12 FiLM + 76→304→76 GELU MLP) と低ランク出力ヘッド (76→48→1539) で振幅と位相 (cos/sin) を予測します。",
+                "転置畳み込みによる波形サンプル単位の計算を廃止し、すべてフレームレート (86.13 fps) で完結させるのがマイコン向け最大のブレイクスルーです。",
+                "GELU は erf ルックアップテーブル (erf_table.h)、行列積は W8A8 + ESP32-S3 PIE SIMD で高速化しています。"
+              ],
+              kv: [["パラメータ", "331,308 (59.3%)"], ["低ランク最適化", "FiLM rank-12 / Head rank-48 (117K→77K に削減)"]]
+            },
+            {
+              id: "stream/istft", label: "1024-pt iSTFT & Overlap-Add", badge: "0 params", fam: "output", op: true, at: [22, 25],
+              easy: [
+                "予測した 513 帯域の mag・cos・sin から複素スペクトログラムを組み、1024 点逆 FFT + Hann 窓 + hop 256 の Overlap-Add で 22.05 kHz 波形へ戻します。",
+                "学習パラメータ 0 の逆フーリエ変換で一気に 256 倍アップサンプルするため、ニューラルボコーダより桁違いに高速です。",
+                "csrc/fft.c の事前計算テーブルを使い、1 フレームあたり 256 サンプルを出力リング obuf へ積みます。"
+              ],
+              kv: [["FFT 仕様", "n_fft=1024, hop=256, Hann window, 22.05 kHz"]]
+            }
+          ]
+        },
+        {
+          id: "i2s", label: "ゼロコピー I2S DMA 出力", badge: "22.05 kHz / 16-bit", fam: "output",
+          at: [24, 25], sub: "saan_stream_pull_ptr → I2S",
+          easy: [
+            "出力リングバッファ obuf 内のポインタをコピーせず受け取り（saan_stream_pull_ptr）、int16 へ変換しながら I2S DMA へ送ります。",
+            "呼び出し側の 8,192 B (float[8×256]) チャンクバッファを丸ごと削減する MEM-8 最適化です。",
+            "4 チャンクのプリロール完了（約 369〜433 ms）後に再生開始し、全発話でアンダーラン 0 を維持します。"
+          ],
+          meters: [
+            { k: "発声開始時間", v: "369 〜 433 ms", p: 40, sub: "G2P + init + プリロール 4 チャンク" },
+            { k: "削減バッファ", v: "-8,192 B (.bss)", p: 15, sub: "MEM-8 ゼロコピー返却による RAM 節約" }
+          ],
+          kv: [
+            ["API", "saan_stream_pull_ptr(&st, &pcm_ptr, &n_out)"],
+            ["実機検証", "M5Stack CoreS3 (ESP32-S3, W8A8 + PIE)"]
+          ]
+        }
+      ]
+    }
+  },
+
+  makotalk: {
+    id: "makotalk",
+    name: "MakoTalk",
+    subtitle: "ESP32-S3 向け 日本語かな素片接続 TTS (MKTV v3 / 123 素片)",
+    repo: "airuyoshii-ai/makotalk-arduino",
+    repoUrl: "https://github.com/airuyoshii-ai/makotalk-arduino",
+    license: "個人学習・教育・非商用共有向け（商用利用・試作は作者相談 / VOICEVOX ずんだもん規約準拠）",
+    summary: "ニューラルネットを使わず、VOICEVOX ずんだもん由来の 123 音声素片（MKTV v3 コンテナ）をかな入力に応じてオンデバイスで接続・再生する Arduino ライブラリ。CRC・著作情報検査を内蔵し、I2S へ直接出力する。",
+    cols: [
+      {
+        title: "音声辞書コンテナ（Flash / MKTV v3）",
+        in: ["MAKOTALK_VOICE_DEFAULT", "Flash 配置 (~1.5 MB+, Large App 等)"],
+        out: ["検証済み素片テーブル", "123 音素/モーラ素片 + メタデータ"],
+        ids: ["mktv"]
+      },
+      {
+        title: "リアルタイムかな合成 & I2S 出力（Arduino / ESP32-S3）",
+        in: ["UTF-8 かな文字列 + 話速設定", "mspeak(\"あいうえお\") / msetSpeed(130)"],
+        out: ["16-bit I2S PCM 出力", "MAX98357A 等へダイレクト出力"],
+        ids: ["kana_parse", "concat", "mt_i2s"]
+      }
+    ],
+    links: [
+      ["mktv", "concat", "素片データ参照", "cross"],
+      ["kana_parse", "concat", "素片 ID 列", "rail"]
+    ],
+    src: {
+      "examples/MinimalSpeak.ino": [
+        "// MakoTalk (airuyoshii-ai/makotalk-arduino) 標準スケッチ構成",
+        "#include <MakoTalk.h>",
+        "#include <MakoTalkVoiceDefault.h>  // VOICEVOX ずんだもん由来 123 素片 (MKTV v3)",
+        "",
+        "void setup() {",
+        "  Serial.begin(115200);",
+        "  // 1. 音声辞書 (MKTV v3) の CRC・著作情報検証 + I2S ピン初期化",
+        "  //    BCLK=5, LRCLK(WS)=6, DATA=4, I2S_NUM_1",
+        "  if (!mbegin(MAKOTALK_VOICE_DEFAULT, 5, 6, 4, I2S_NUM_1)) {",
+        "    Serial.println(mlastError());",
+        "    return;",
+        "  }",
+        "  // 2. 発話速度パラメータ設定（既定 100 基準、130 でやや早口）",
+        "  msetSpeed(130);",
+        "",
+        "  // 3. かな文字列の解析 → 素片接続合成 → I2S ストリーミング再生",
+        "  if (!mspeak(\"あいうえお\")) {",
+        "    Serial.println(mlastError());",
+        "  }",
+        "}",
+        "void loop() {}"
+      ],
+      "src/MakoTalk_internal.cpp": [
+        "// 公開仕様 (MKTV v3 / 123 素片接続 / I2S) に基づくアーキテクチャ構成（概念実装）",
+        "bool mbegin(const MakoTalkVoice &voice, int bclk, int lrclk, int dout, i2s_port_t port) {",
+        "  // MKTV v3 ヘッダ解析・CRC 整合性チェック・著作/クレジット情報検証",
+        "  if (!mktv3_verify_header_and_crc(voice.data, voice.size)) return setErr(\"CRC\");",
+        "  if (!mktv3_verify_credit_metadata(voice.data)) return setErr(\"CREDIT\");",
+        "  // I2S ペリフェラル初期化（16-bit モノラル DMA バッファ構成）",
+        "  return i2s_driver_setup(port, bclk, lrclk, dout);",
+        "}",
+        "",
+        "bool mspeak(const char *kana_utf8) {",
+        "  // 1. UTF-8 かな文字列をモーラ / 123 素片 ID 列＋ポーズ制御へ分解",
+        "  uint16_t units[MAX_UNITS]; int n = parse_kana_to_units(kana_utf8, units);",
+        "  // 2. 各素片を Flash 上の MKTV v3 テーブルから順次取得し接続合成",
+        "  for (int i = 0; i < n; i++) {",
+        "    const MktvUnit *u = mktv3_lookup_unit(units[i]); // 123 素片テーブル参照",
+        "    // デコード + 話速 (msetSpeed) 調整 + 境界クロスフェードで接続",
+        "    decode_and_crossfade_chunk(u, speed_ratio, pcm_buf, &n_samples);",
+        "    // 3. 16-bit PCM を I2S DMA 経由でアンプ (MAX98357A 等) へ送信",
+        "    i2s_write_blocking(i2s_port, pcm_buf, n_samples * sizeof(int16_t));",
+        "  }",
+        "  return true;",
+        "}"
+      ]
+    },
+    shapes: {
+      "examples/MinimalSpeak.ino": {
+        3: "Flash ~1.5 MB+ (123 音声素片)",
+        9: "MKTV v3 CRC + クレジット検証 + I2S 初期化",
+        14: "speed = 130 (話速スケーリング)",
+        17: "UTF-8 かな入力 → 即時素片接続再生"
+      },
+      "src/MakoTalk_internal.cpp": {
+        4: "CRC 整合性チェック (破損辞書を拒否)",
+        5: "著作・クレジット情報検証（起動時表示等）",
+        12: "units[n] ∈ [0..122] + 無音/長音",
+        15: "Flash 直接参照 (RAM 常駐不要)",
+        17: "素片デコード + クロスフェード + 話速調整",
+        19: "16-bit PCM → I2S DMA"
+      }
+    },
+    tree: {
+      file: "examples/MinimalSpeak.ino", a: 1, b: 21, title: "MakoTalk Arduino フロー (ESP32-S3)",
+      nodes: [
+        {
+          id: "mktv", label: "MKTV v3 音声辞書 & 検証", badge: "123 素片 / ~1.5MB+", fam: "embedding",
+          at: [3, 12], sub: "CRC・著作情報チェック付きコンテナ",
+          fn: { file: "src/MakoTalk_internal.cpp", a: 2, b: 8, qual: "mbegin" },
+          easy: [
+            "VOICEVOX「ずんだもん」由来の 123 音声素片をまとめた独自コンテナ（MKTV v3）を Flash に配置し、起動時に CRC と著作情報を検証します。",
+            "ニューラル推論を行わない代わりに、あらかじめ収録・加工した 123 個の音の断片を Flash に保持して読み出します。著作・クレジット規約を守るための検証機構もコンテナ仕様に組み込まれています。",
+            "辞書サイズが 1.5 MB 以上あるため、4 MB Flash ボードではパーティション設定（Large App 等）の変更が必要。16 MB Flash / 8 MB OPI PSRAM の ESP32-S3 で安定動作が確認されています。"
+          ],
+          meters: [
+            { k: "Flash 占有", v: "~1.5 MB+ (既定辞書)", p: 55, sub: "4 MB 板は Large App 等のパーティション必須" },
+            { k: "収録素片数", v: "123 素片", p: 30, sub: "日本語のかな発音に必要な音素/モーラ断片" },
+            { k: "整合性検証", v: "CRC + クレジット検査", p: 100, sub: "MKTV v3 仕様でデータ破損・帰属漏れを防止" }
+          ],
+          kv: [
+            ["初期化 API", "mbegin(MAKOTALK_VOICE_DEFAULT, bclk, lrclk, dout, I2S_NUM_1)"],
+            ["フォーマット", "MKTV v3（MakoTalk Voice format v3）"],
+            ["注記", "内部実装の詳細は非公開箇所を含むため、公開 API・ドキュメント仕様に基づく構造分析"]
+          ],
+          children: [
+            {
+              id: "mktv/crc", label: "MKTV v3 ヘッダ & CRC 検査", fam: "norm", op: true, at: [4, 4],
+              easy: ["Flash 上の辞書バイナリのヘッダ版数と CRC を検証します。", "焼き込みミスや不正な辞書データでのクラッシュ・異音を防ぐためです。", "起動時に 1 回だけ実行されます。"],
+              kv: [["検証対象", "MKTV v3 ヘッダ・データ領域 CRC"]]
+            },
+            {
+              id: "mktv/credit", label: "著作・クレジット情報検査", fam: "structure", op: true, at: [5, 5],
+              easy: ["音声辞書に埋め込まれた話者・著作メタデータを検証します。", "VOICEVOX ずんだもん等の音声データ利用規約（クレジット表記義務）を技術的に支援する設計です。", "エラー時は mlastError() で原因を取得できます。"],
+              kv: [["エラー取得", "mlastError()"]]
+            }
+          ]
+        },
+        {
+          id: "kana_parse", label: "かなパーサ & 発話設定", badge: "かな専用 / 超軽量", fam: "router",
+          at: [14, 17], sub: "UTF-8 かな → 123 素片 ID 列",
+          easy: [
+            "mspeak() に渡された UTF-8 のかな文字列を解析し、123 素片に対応する ID 列とポーズ・速度情報に変換します。",
+            "漢字形態素解析器（数十 MB の辞書）を一切持たず「かな入力」に割り切ることで、Arduino スケッチから 10 行程度で即座に動かせるシンプルさと省メモリを実現しています。",
+            "msetSpeed() による話速調整や、サンプル（ExpressiveSpeak 等）のような表現パラメータ制御に対応します。"
+          ],
+          meters: [
+            { k: "パース遅延", v: "< 1 ms (極小)", p: 5, sub: "かな文字の直接マッピングのため即座に完了" },
+            { k: "漢字対応", v: "非対応（かな入力専用）", p: 0, sub: "アプリ側でかな文字列を与える設計" }
+          ],
+          kv: [
+            ["主要 API", "mspeak(const char *kana), msetSpeed(int speed)"],
+            ["対応入力", "ひらがな・拗音・濁音・促音・長音・句読点等"]
+          ]
+        },
+        {
+          id: "concat", label: "素片接続シンセサイザ", badge: "NN 不使用 / 低 CPU", fam: "conv",
+          at: [17, 19], sub: "123 素片読出し・クロスフェード接続",
+          fn: { file: "src/MakoTalk_internal.cpp", a: 10, b: 22, qual: "mspeak" },
+          easy: [
+            "ニューラルネットワークを使わず、かな列に対応する素片を MKTV v3 辞書から順次読み出し、話速調整と境界の滑らかな接続を行って PCM 波形を生成します。",
+            "ESP32-S3 の CPU や SIMD を行列積で占有しないため、Wi-Fi・ディスプレイ描画・センサー制御など他の Arduino タスクと余裕をもって共存できます。",
+            "元音声（ずんだもん）のキャラクター声質をそのまま軽量に鳴らせる一方、素片接続特有のつなぎ目・抑揚制約があります。"
+          ],
+          meters: [
+            { k: "CPU 負荷", v: "極低（行列積ゼロ）", p: 12, sub: "素片デコード＋接続処理のみでリアルタイム余裕" },
+            { k: "発声レイテンシ", v: "極低（即時開始）", p: 10, sub: "ニューラル受容野遅延がなく先頭素片から即出力" },
+            { k: "声質特性", v: "収録キャラ声そのまま", p: 75, sub: "VOICEVOX ずんだもん 123 素片ベース" }
+          ],
+          kv: [
+            ["合成方式", "素片接続型（Concatenative Synthesis）"],
+            ["処理ステップ", "素片 ID 検索 → Flash 読出し・デコード → 速度調整・境界クロスフェード"]
+          ],
+          children: [
+            {
+              id: "concat/lookup", label: "MKTV v3 素片テーブル参照", fam: "embedding", op: true, at: [15, 15],
+              easy: ["123 素片のオフセット表から該当する音の断片を Flash 上で参照します。", "全素片を SRAM に展開せず必要な素片だけ逐次読み出すことで RAM を温存します。", "ESP32-S3 の Flash キャッシュが効くため高速に読めます。"],
+              kv: [["参照先", "Flash 上の MKTV v3 素片テーブル"]]
+            },
+            {
+              id: "concat/xfade", label: "デコード・話速調整・クロスフェード", fam: "conv", op: true, at: [17, 17],
+              easy: ["読み出した素片を 16-bit PCM へ展開し、msetSpeed() に応じた話速調整と素片境界のクロスフェードを施します。", "素片を単純連結するとプチノイズや不自然な段差が出るため、境界を滑らかに重ねます。", "小チャンク単位で処理するため作業バッファも小さく収まります。"],
+              kv: [["出力形式", "16-bit PCM バッファ"]]
+            }
+          ]
+        },
+        {
+          id: "mt_i2s", label: "ESP32-S3 I2S ハードウェア出力", badge: "16-bit I2S DMA", fam: "output",
+          at: [9, 19], sub: "BCLK / LRCLK / DOUT → MAX98357A",
+          easy: [
+            "合成した 16-bit PCM データを ESP32-S3 の I2S ペリフェラル（例: I2S_NUM_1）へ直接流し込み、MAX98357A 等のデジタルアンプで鳴らします。",
+            "PC からの WAV ストリーミングやクラウド API を一切使わず、マイコン＋I2S アンプ＋スピーカーだけで完結する構成です。",
+            "ピン割り当て（BCLK, LRCLK, DOUT, I2S ポート）は mbegin() の引数で柔軟に変更できます。"
+          ],
+          meters: [
+            { k: "必要外部部品", v: "I2S アンプ + スピーカーのみ", p: 20, sub: "MAX98357A 等の 16-bit I2S DAC/AMP に直結" }
+          ],
+          kv: [
+            ["ピン指定例", "BCLK=5, LRCLK(WS)=6, DATA=4, I2S_NUM_1"],
+            ["動作環境", "Arduino IDE (esp32 by Espressif Systems), ESP32-S3"]
+          ]
+        }
+      ]
+    }
+  },
+
+  esptts: {
+    id: "esptts",
+    name: "esp-tts (esp-sr)",
+    subtitle: "Espressif 公式 ESP-SR 内蔵・超省 RAM 中国語ストリーミング TTS",
+    repo: "espressif/esp-sr",
+    repoUrl: "https://github.com/espressif/esp-sr",
+    license: "Apache-2.0（espressif/esp-sr）",
+    summary: "ESP-IDF / ESP-SR エコシステムの一部として提供される軽量な中国語素片接続 TTS。SPI Flash の voice_data パーティションを esp_partition_mmap で直接マップすることで、実行時 RAM わずか ~20 KB で 16 kHz PCM をストリーミング合成する。",
+    cols: [
+      {
+        title: "SPI Flash パーティション & Voice Data",
+        in: ["partitions.csv: voice_data", "xiaole / xiaoxin (約 2〜3 MB)"],
+        out: ["esp_tts_voice_t*", "RAM コピーなし・直接アドレス参照"],
+        ids: ["vdata"]
+      },
+      {
+        title: "ESP-TTS エンジン & ESP-SR 統合（実行時 RAM ~20 KB）",
+        in: ["UTF-8 中国語 / ピンイン / 金額", "parse_chinese / parse_pinyin / parse_money"],
+        out: ["16 kHz / 16-bit Mono PCM", "esp_tts_stream_play → I2S"],
+        ids: ["parser", "synth", "espsr"]
+      }
+    ],
+    links: [
+      ["vdata", "synth", "mmap voicedata*", "cross"],
+      ["parser", "synth", "音素・声調列", "rail"]
+    ],
+    src: {
+      "esp-tts/samples/main.c": [
+        "// espressif/esp-sr (esp-tts) 公式 ESP-IDF 実装フロー",
+        "#include \"esp_tts.h\"",
+        "#include \"esp_tts_voice_female.h\"   // esp_tts_voice_template (xiaole 等)",
+        "#include \"esp_partition.h\"",
+        "",
+        "void app_tts_speak(const char *utf8_zh) {",
+        "  // 1. Flash の voice_data パーティションを検索し SPI Flash MMAP で直接マップ",
+        "  const esp_partition_t *part = esp_partition_find_first(",
+        "      ESP_PARTITION_TYPE_DATA, ESP_PARTITION_SUBTYPE_DATA_FAT, \"voice_data\");",
+        "  spi_flash_mmap_handle_t mmap;",
+        "  uint16_t *voicedata = NULL;",
+        "  esp_partition_mmap(part, 0, part->size, SPI_FLASH_MMAP_DATA,",
+        "                     (const void **)&voicedata, &mmap);",
+        "",
+        "  // 2. ボイステンプレート初期化 & TTS ハンドル生成（RAM ~20 KB）",
+        "  esp_tts_voice_t *voice = esp_tts_voice_set_init(&esp_tts_voice_template, voicedata);",
+        "  esp_tts_handle_t *tts_handle = esp_tts_create(voice);",
+        "",
+        "  // 3. Parser: 中国語 UTF-8 / ピンイン / 金額を音素・声調列へ変換",
+        "  if (esp_tts_parse_chinese(tts_handle, utf8_zh)) {",
+        "    int len[1] = {0};",
+        "    // 4. Synthesizer: チャンク単位で 16 kHz / 16-bit Mono PCM をストリーミング生成",
+        "    do {",
+        "      short *pcm = esp_tts_stream_play(tts_handle, len, 4); // speed: 0..5",
+        "      if (len[0] <= 0) break;",
+        "      // 5. I2S オーディオドライバへ送信（ESP-SR AFE/WakeNet と共存）",
+        "      i2s_audio_play(pcm, len[0] * 2, portMAX_DELAY);",
+        "    } while (len[0] > 0);",
+        "  }",
+        "  esp_tts_stream_reset(tts_handle);",
+        "}"
+      ],
+      "esp-tts/esp_tts_chinese/parser_synth.c": [
+        "// esp-tts 内部 2 段パイプライン（Parser + Concatenative Synthesizer）の論理構造",
+        "int esp_tts_parse_chinese(esp_tts_handle_t *h, const char *text) {",
+        "  // A. テキスト正規化（数字・通貨・単位・ALI_PAY/WEIXIN_PAY 読み上げ規則）",
+        "  normalize_numbers_and_currency(text, norm_buf, h->mode);",
+        "  // B. 漢字 → 声調付きピンイン変換（多音字 Polyphone コンテキスト解決）",
+        "  resolve_polyphones_to_pinyin(norm_buf, h->pinyin_queue);",
+        "  // C. ピンイン/声調列 → voice_data 内の音素/音節インデックス列へ",
+        "  return map_pinyin_to_phoneme_ids(h->pinyin_queue, h->phoneme_ids);",
+        "}",
+        "",
+        "short *esp_tts_stream_play(esp_tts_handle_t *h, int *len, unsigned int speed) {",
+        "  // 次の音素/音節ユニットを mmap 済み Flash (voicedata) から取得",
+        "  const int16_t *unit = fetch_mmap_voice_unit(h->voice, h->phoneme_ids[h->cursor++]);",
+        "  // 話速 speed (0..5) に応じた時間伸縮・素片接続 → 16 kHz Mono PCM チャンク",
+        "  *len = synth_concat_chunk(unit, speed, h->pcm_chunk_buf);",
+        "  return h->pcm_chunk_buf;",
+        "}"
+      ]
+    },
+    shapes: {
+      "esp-tts/samples/main.c": {
+        9: "voice_data partition (~2〜3 MB)",
+        12: "SPI_FLASH_MMAP_DATA (RAM コピー 0 B)",
+        16: "esp_tts_voice_t* (テンプレート + mmap ポインタ)",
+        17: "実行時 RAM 合計 ~20 KB",
+        20: "UTF-8 中国語 → 音素/ピンインキュー",
+        24: "short* PCM (16 kHz / 16-bit / Mono)",
+        27: "len[0] * 2 bytes → I2S"
+      },
+      "esp-tts/esp_tts_chinese/parser_synth.c": {
+        4: "数字・金額展開 (ALI_PAY / WEIXIN_PAY 最適化)",
+        6: "多音字 (Polyphone) 文脈辞書解決",
+        8: "音素/音節 ID キュー",
+        13: "Flash MMAP 直接読出し",
+        15: "16 kHz / 16-bit PCM チャンク"
+      }
+    },
+    tree: {
+      file: "esp-tts/samples/main.c", a: 1, b: 31, title: "app_tts_speak (esp-tts / ESP-SR)",
+      nodes: [
+        {
+          id: "vdata", label: "Flash voice_data & MMAP 初期化", badge: "2〜3 MB Flash / 0 B Copy", fam: "embedding",
+          at: [7, 17], sub: "esp_partition_mmap → esp_tts_voice_t",
+          easy: [
+            "SPI Flash の専用パーティション（voice_data, 約 2〜3 MB）に置いた音声モデル（xiaole / xiaoxin 等）を、esp_partition_mmap で仮想アドレス空間へ直接マップします。",
+            "音声データを内部 SRAM や PSRAM へ丸ごとコピーしないため、TTS エンジン全体の実行時 RAM 消費をわずか ~20 KB に抑えられます。",
+            "4 MB Flash でも動作可能ですが、WakeNet / MultiNet と併用する場合は 8〜16 MB Flash + PSRAM 構成が推奨されます。"
+          ],
+          meters: [
+            { k: "実行時 RAM", v: "~20 KB (圧倒的省メモリ)", p: 6, sub: "3 方式中で最小。内部 SRAM の 4% 未満" },
+            { k: "Flash イメージ", v: "~2.2 〜 3.0 MB", p: 65, sub: "voice_data パーティション（xiaole 等）含む" }
+          ],
+          kv: [
+            ["API", "esp_partition_mmap() → esp_tts_voice_set_init() → esp_tts_create()"],
+            ["音声テンプレート", "esp_tts_voice_template (xiaole / xiaoxin 等)"],
+            ["パーティション", "partitions.csv に voice_data (2〜3 MB 以上) を定義"]
+          ],
+          children: [
+            {
+              id: "vdata/mmap", label: "esp_partition_mmap", fam: "embedding", op: true, at: [8, 13],
+              easy: ["voice_data パーティションを SPI_FLASH_MMAP_DATA として CPU アドレス空間にマップします。", "ハードウェア MMU + キャッシュ経由で Flash を配列のように直接参照できます。", "3 MB を超えるカスタム音声データを使う場合は part->size 全体を指定します。"],
+              kv: [["ハードウェア機能", "ESP32-S3 SPI Flash MMU キャッシュ"]]
+            },
+            {
+              id: "vdata/init", label: "esp_tts_voice_set_init / create", fam: "structure", op: true, at: [16, 17],
+              easy: ["ボイステンプレート構造体と mmap 済みポインタを紐づけ、TTS コンテキストハンドルを生成します。", "コード本体と音声バイナリを疎結合に分離し、話者差し替えを容易にしています。", "コンテキストと作業バッファを含めて RAM ~20 KB で収まります。"],
+              kv: [["ハンドル型", "esp_tts_handle_t* / esp_tts_voice_t*"]]
+            }
+          ]
+        },
+        {
+          id: "parser", label: "中国語 Text Parser", badge: "多音字 / 金額最適化", fam: "router",
+          at: [20, 20], sub: "UTF-8 / ピンイン / 金額 → 音素列",
+          fn: { file: "esp-tts/esp_tts_chinese/parser_synth.c", a: 2, b: 9, qual: "esp_tts_parse_chinese" },
+          easy: [
+            "UTF-8 の中国語文字列・直接ピンイン・金額表記を解析し、多音字（同じ漢字でも文脈で読みが変わる語）を解決して音素/音節 ID 列に変換します。",
+            "スマート家電や決済端末（Alipay / WeChat Pay 音声通知）での実用を想定し、数字・通貨読み上げの専用モード（ALI_PAY_MODE / WEIXIN_PAY_MODE）を備えています。",
+            "日本語には公式非対応（中国語特化）である点が、sanoTTS-jp / MakoTalk との最大の相違点です。"
+          ],
+          meters: [
+            { k: "対応入力", v: "中国語 / ピンイン / 金額", p: 70, sub: "parse_chinese / parse_pinyin / parse_money" },
+            { k: "多音字解決", v: "内蔵コンテキスト辞書", p: 80, sub: "中国語の同字異音語を文脈から自動選択" }
+          ],
+          kv: [
+            ["パーサ API", "esp_tts_parse_chinese() / esp_tts_parse_pinyin() / esp_tts_parse_money()"],
+            ["特化モード", "DEFAULT / ALI_PAY_MODE / WEIXIN_PAY_MODE"]
+          ],
+          children: [
+            {
+              id: "parser/norm", label: "数字・金額正規化", fam: "router", op: true, at: [3, 4],
+              easy: ["数字や金額表記を中国語の読み上げテキストへ展開します。", "決済通知スピーカー（例: 「支付宝到账 100 元」）での誤読を防ぐ商用ニーズから設計されています。", "軽量なルールベースで高速に動作します。"],
+              kv: [["用途", "デジタル放送・決済端末通知"]]
+            },
+            {
+              id: "parser/poly", label: "多音字解決 & 音素マッピング", fam: "embedding", op: true, at: [5, 8],
+              easy: ["漢字列を声調付きピンインへ変換し、さらに voice_data 内の音素/音節インデックス列へ対応づけます。", "中国語は声調（四声）が意味を左右するため、声調情報を含めた素片インデックスを出力します。", "ピンイン直接入力 API を使えばこの前段をバイパスできます。"],
+              kv: [["出力", "声調付き音素/音節インデックス列"]]
+            }
+          ]
+        },
+        {
+          id: "synth", label: "Concatenative Streaming Synthesizer", badge: "16 kHz / 16-bit PCM", fam: "conv",
+          at: [23, 28], sub: "esp_tts_stream_play (speed 0..5)",
+          fn: { file: "esp-tts/esp_tts_chinese/parser_synth.c", a: 11, b: 17, qual: "esp_tts_stream_play" },
+          easy: [
+            "Parser が作った音素列から、Flash に mmap された音声素片を 1 チャンクずつ読み出して接続し、16 kHz / 16-bit / Mono の Raw PCM を返します。",
+            "発話全体を一括生成せず esp_tts_stream_play() をループで呼ぶストリーミング構造にすることで、発声遅延と RAM 消費を極小化しています。",
+            "第 3 引数の speed (0〜5) で話速を動的に調整できます。"
+          ],
+          meters: [
+            { k: "出力フォーマット", v: "16 kHz / 16-bit Mono", p: 50, sub: "音声アシスタント・通話帯域に最適化" },
+            { k: "CPU 負荷", v: "極低（NN 不使用）", p: 10, sub: "PIE SIMD を WakeNet/MultiNet へ温存可能" }
+          ],
+          kv: [
+            ["API", "short *esp_tts_stream_play(tts_handle, int *len, unsigned int speed)"],
+            ["後処理", "esp_tts_stream_reset(tts_handle) でストリーム状態をリセット"]
+          ]
+        },
+        {
+          id: "espsr", label: "I2S 出力 & ESP-SR エコシステム統合", badge: "AFE + WakeNet + MultiNet", fam: "output",
+          at: [27, 27], sub: "ESP32-S3 音声アシスタント完結構成",
+          easy: [
+            "esp_tts_stream_play() が返す PCM チャンクを即座に I2S ドライバ（i2s_audio_play）へ流し込みます。",
+            "esp-tts は ESP-SR の一部であるため、同じ ESP32-S3 上で AFE（エコーキャンセル AEC・ノイズ抑制 NS・VAD）や WakeNet（ウェイクワード）・MultiNet（コマンド認識）とシームレスに共存します。",
+            "ESP32-S3 の PIE ベクトル拡張命令は音声認識側（WakeNet/MultiNet）でフル活用しつつ、TTS 側は極小 RAM (20 KB) と低 CPU で応答を返せるのが強みです。"
+          ],
+          meters: [
+            { k: "エコシステム", v: "ESP-IDF / ESP-Skainet 公式", p: 95, sub: "ESP32-S3-BOX 等のリファレンスボード対応" }
+          ],
+          kv: [
+            ["共存コンポーネント", "AFE (AEC/NS/VAD), WakeNet, MultiNet (ESP32-S3 PIE 最適化)"],
+            ["リファレンス", "ESP-Skainet / ESP32-S3-BOX"]
+          ]
+        }
+      ]
+    }
+  }
+};
+
+/* ============================================================================
+ * 比較マトリクス HTML 生成
+ * ========================================================================== */
+function renderCompareView() {
+  const el = $("cmp-view");
+  el.innerHTML = `<div class="cmp-inner">
+    <h2>ESP32-S3 向けオフライン TTS 3方式 アーキテクチャ比較</h2>
+    <p class="cmp-lead">
+      同じ ESP32-S3 (Xtensa LX7 Dual-Core 240 MHz / PIE SIMD / 内部 SRAM 512 KB) 上で動く 3 つのオフライン TTS は、
+      <strong>「蒸留ニューラル + iSTFT」</strong>（sanoTTS-jp）と<strong>「素片接続型」</strong>（MakoTalk / esp-tts）という全く異なる設計思想を採っています。
+      Flash・SRAM・CPU・レイテンシ・言語対応のトレードオフを比較します。
+    </p>
+
+    <div class="cmp-cards">
+      <div class="cmp-card fam-embedding">
+        <h3><span>sanoTTS-jp</span><span class="pill">蒸留ニューラル</span></h3>
+        <p>559K params を W8A8 int8 量子化＋PIE SIMD＋1024 点 iSTFT で実時間合成。漢字形態素解析まで端末完結し、任意のアクセント・抑揚を滑らかに生成。</p>
+        <button type="button" class="btn go" data-jump="sanotts_jp">構成図を開く →</button>
+      </div>
+      <div class="cmp-card fam-conv">
+        <h3><span>MakoTalk</span><span class="pill">日本語素片接続</span></h3>
+        <p>VOICEVOX ずんだもん由来 123 素片 (MKTV v3) をかな入力で即時接続。Arduino IDE から数行で導入でき、NN 不使用で超低 CPU・低遅延。</p>
+        <button type="button" class="btn go" data-jump="makotalk">構成図を開く →</button>
+      </div>
+      <div class="cmp-card fam-ff">
+        <h3><span>esp-tts (esp-sr)</span><span class="pill">中国語素片接続</span></h3>
+        <p>Espressif 公式。SPI Flash の voice_data を直接 mmap し実行時 RAM わずか ~20 KB。WakeNet / MultiNet と同一チップで共存するスマート家電向け設計。</p>
+        <button type="button" class="btn go" data-jump="esptts">構成図を開く →</button>
+      </div>
+    </div>
+
+    <div class="mem-viz">
+      <h3>ESP32-S3 内部 SRAM (512 KB / DIRAM プール ~342 KB) 消費イメージ</h3>
+      <div class="mem-row">
+        <strong>sanoTTS-jp</strong>
+        <div class="mem-track" title="静的 DIRAM 211.5 KB (うち固定アリーナ 139.3 KB)">
+          <div class="mem-seg" style="width:41%;background:var(--embedding)">arena 139 KB</div>
+          <div class="mem-seg" style="width:21%;background:var(--router)">静的/他 72 KB</div>
+        </div>
+        <span style="font:600 11px var(--mono)">~211 KB (61.9%)</span>
+      </div>
+      <div class="mem-row">
+        <strong>MakoTalk</strong>
+        <div class="mem-track" title="素片デコード + I2S DMA バッファ中心（辞書は Flash 配置）">
+          <div class="mem-seg" style="width:16%;background:var(--conv)">I2S/作業領域</div>
+        </div>
+        <span style="font:600 11px var(--mono)">軽量 (Flash 参照)</span>
+      </div>
+      <div class="mem-row">
+        <strong>esp-tts (esp-sr)</strong>
+        <div class="mem-track" title="SPI Flash MMAP 活用により実行時 RAM ~20 KB">
+          <div class="mem-seg" style="width:6%;min-width:34px;background:var(--ff)">20K</div>
+        </div>
+        <span style="font:600 11px var(--mono)">~20 KB (極小)</span>
+      </div>
+    </div>
+
+    <div class="cmp-tbl-wrap">
+      <table class="cmp-tbl">
+        <thead>
+          <tr>
+            <th>比較軸</th>
+            <th>sanoTTS-jp</th>
+            <th>MakoTalk</th>
+            <th>esp-tts (esp-sr)</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <th>合成アーキテクチャ</th>
+            <td><span class="tag">Neural</span> 3 段蒸留 (Duration 33K + Acoustic 195K + FSD ConvNeXt1d 331K) + 1024-pt iSTFT</td>
+            <td><span class="tag">Concat</span> 123 音素/モーラ素片接続（MKTV v3 コンテナ、CRC・著作検証内蔵）</td>
+            <td><span class="tag">Concat</span> 中国語 Parser + 音素/音節素片ストリーミング接続（voice_data mmap）</td>
+          </tr>
+          <tr>
+            <th>対応言語・入力</th>
+            <td><strong>日本語</strong>：漢字かな交じり文（13.7 MB 辞書）および かな+アクセント記号（877 B 表）</td>
+            <td><strong>日本語</strong>：かな入力（ひらがな）＋話速・表現パラメータ</td>
+            <td><strong>中国語</strong>：UTF-8 中国語（多音字対応）・ピンイン・金額最適化（Alipay/WeChat）</td>
+          </tr>
+          <tr>
+            <th>Flash 容量</th>
+            <td>モデル <strong>654 KB</strong> (int8) + かな表 877 B<br>漢字辞書込み: <strong>~14.4 MB</strong>（16 MB 板推奨、4/8 MB 縮小辞書あり）</td>
+            <td>既定音声辞書 <strong>~1.5 MB+</strong><br>（4 MB 板は Large App 等のパーティション調整要、16 MB 板で実績）</td>
+            <td>全体 <strong>~2.2 MB</strong> / voice_data パーティション <strong>2〜3 MB</strong><br>（4 MB 板可、ESP-SR 併用時は 8〜16 MB 推奨）</td>
+          </tr>
+          <tr>
+            <th>実行時 RAM</th>
+            <td>静的 DIRAM <strong>211,535 B</strong>（固定アリーナ 139,264 B、<code>malloc</code> 0 回、ピーク 115 KB）</td>
+            <td>軽量（I2S DMA＋デコード/接続バッファ。PSRAM 搭載板で余裕構成）</td>
+            <td><strong>~20 KB</strong>（SPI Flash MMAP で音声データを RAM コピーせず直接参照）</td>
+          </tr>
+          <tr>
+            <th>CPU / SIMD 負荷</th>
+            <td><strong>高</strong>：Xtensa LX7 + PIE SIMD (W8A8) をフル活用。定常 <strong>xRT 0.473</strong></td>
+            <td><strong>極低</strong>：ニューラル行列積なし。他タスク（Wi-Fi/UI 等）と容易に共存</td>
+            <td><strong>極低</strong>：NN 不使用。ESP32-S3 の PIE 命令を WakeNet / MultiNet に譲れる</td>
+          </tr>
+          <tr>
+            <th>出力音声 & 遅延</th>
+            <td><strong>22.05 kHz / 16-bit</strong><br>初回発声 <strong>369〜433 ms</strong>（受容野 36 frame = 0.42s + プリロール）</td>
+            <td><strong>16-bit I2S PCM</strong><br>初回発声 <strong>極低（即時）</strong>（受容野遅延なし）</td>
+            <td><strong>16 kHz / 16-bit Mono PCM</strong><br>初回発声 <strong>極低（ストリーミング）</strong></td>
+          </tr>
+          <tr>
+            <th>音質・表現力</th>
+            <td>任意のアクセント・無声化・自然な調音結合を連続生成（SCOREQ 教師比 64%）</td>
+            <td>ずんだもん等の収録キャラ声をそのまま再現。素片境界の接続感・抑揚制約あり</td>
+            <td>xiaole 等の明瞭な案内音声。数字・決済読み上げに極めて強い</td>
+          </tr>
+          <tr>
+            <th>開発環境・ライセンス</th>
+            <td>ESP-IDF / Arduino / PlatformIO (依存ゼロ C99)<br>コード MIT / 重み非 MIT（帰属必須）</td>
+            <td>Arduino IDE ライブラリ（数行で発話）<br>個人・教育・非商用向け（商用相談 / VOICEVOX 規約）</td>
+            <td>ESP-IDF 公式コンポーネント（ESP-SR）<br>Apache-2.0</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="guide-grid">
+      <div class="guide-box">
+        <h4>sanoTTS-jp が向くケース</h4>
+        <ul>
+          <li>日本語の<strong>漢字かな交じり自由文</strong>を端末単体で読ませたい</li>
+          <li>ピッチアクセントや抑揚を自然に合成したい（22.05 kHz）</li>
+          <li>16 MB Flash (または 4/8 MB 縮小構成) と DIRAM ~211 KB を TTS に割り当てられる</li>
+        </ul>
+      </div>
+      <div class="guide-box">
+        <h4>MakoTalk が向くケース</h4>
+        <ul>
+          <li>Arduino 環境で<strong>最短・数行</strong>で日本語オフライン発話を組み込みたい</li>
+          <li>定型メッセージ（かな文字列）を<strong>ずんだもん等のキャラ声</strong>で即座に鳴らしたい</li>
+          <li>CPU 負荷を極力抑えて他のセンサー・描画・通信処理と同時実行したい</li>
+        </ul>
+      </div>
+      <div class="guide-box">
+        <h4>esp-tts (esp-sr) が向くケース</h4>
+        <ul>
+          <li><strong>中国語</strong>のスマート家電・決済通知・音声案内を実装したい</li>
+          <li>WakeNet / MultiNet / AFE と同一の ESP32-S3 上で<strong>RAM 20 KB</strong> の制約下に収めたい</li>
+          <li>Apache-2.0 ベースの Espressif 公式 SDK で商用製品化したい</li>
+        </ul>
+      </div>
+    </div>
+  </div>`;
+
+  el.querySelectorAll("[data-jump]").forEach(b => {
+    b.addEventListener("click", () => { S.cmp = false; setMode(b.dataset.jump); });
+  });
+}
+
+/* ============================================================================
+ * 状態管理 & ノード索引
+ * ========================================================================== */
+const $ = id => document.getElementById(id);
+const MQ = matchMedia("(max-width: 820px), (max-width: 1000px) and (max-height: 520px)");
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;" }[c]));
+
+const INDEX = {};
+Object.values(MODELS).forEach(m => {
+  const map = {};
+  const walk = (nd, parent, owner) => {
+    nd.parent = parent;
+    nd.owner = owner;
+    nd.all = nd.children || [];
+    map[nd.id] = nd;
+    const nextOwner = nd.fn ? nd : owner;
+    nd.all.forEach(c => walk(c, nd, nextOwner));
+  };
+  m.tree.isSec = true;
+  m.tree.nodes.forEach(nd => walk(nd, null, m.tree));
+  INDEX[m.id] = map;
+});
+
+const S = {
+  mode: "sanotts_jp",
+  sel: "g2p",
+  open: new Set(["stream"]),
+  view: "nest",
+  shapes: true,
+  zoom: null,
+  cmp: false
+};
+
+const M = () => MODELS[S.mode];
+const N = id => INDEX[S.mode][id];
+const isOpen = nd => nd.all.length > 0 && S.open.has(nd.id);
+const pathOf = nd => { const p = []; for (let x = nd; x; x = x.parent) p.unshift(x); return p; };
+const srcOf = owner => owner.isSec ? owner : owner.fn;
+
+/* ============================================================================
+ * SVG アーキテクチャ図のレイアウトと描画（sanotts_architecture.html 継承）
+ * ========================================================================== */
+const POS = new Map();
+const NW = 250, NH = 50, OP_H = 38, GAP = 16, PAD = 12, HEAD_H = 34;
+
+/** フォントサイズ px に対する大まかな描画幅（全角・半角を区別して余裕を持たせる） */
+function textW(str, px = 12) {
+  if (!str) return 0;
+  let w = 0;
+  for (const ch of String(str)) w += ch.charCodeAt(0) > 0x7f ? px * 1.06 : px * 0.64;
+  return Math.ceil(w);
+}
+
+function nodeMinWidth(nd) {
+  const labPx = nd.op ? 11.5 : 13;
+  const labW = textW(nd.label, labPx);
+  const bdgW = nd.badge ? textW(nd.badge, 10.5) + 18 : 0;
+  const tglW = nd.all.length ? 30 : 0;
+  const row1 = 14 + labW + bdgW + tglW + 14;
+  const row2 = nd.sub ? 14 + textW(nd.sub, 10.5) + (nd.all.length ? 30 : 0) + 14 : 0;
+  return Math.max(NW, row1, row2);
+}
+
+function measure(nd) {
+  const minW = nodeMinWidth(nd);
+  if (!isOpen(nd)) {
+    const h = nd.sub ? NH : (nd.op ? OP_H : NH - 4);
+    return { w: minW, h };
+  }
+  const kids = nd.all.map(measure);
+  const innerW = Math.max(minW - PAD * 2, ...kids.map(k => k.w));
+  const innerH = kids.reduce((a, k) => a + k.h, 0) + Math.max(0, kids.length - 1) * GAP;
+  return { w: Math.max(minW, innerW + PAD * 2), h: HEAD_H + PAD + innerH + PAD };
+}
+
+function lineSvg(d, cls = "") {
+  return `<path class="edge${cls ? " " + cls : ""}" d="${d}" marker-end="url(#ah${cls ? "-" + cls : ""})"/>`;
+}
+
+function drawNode(nd, x, y, w) {
+  const m = measure(nd);
+  const bw = Math.max(w, m.w);
+  POS.set(nd.id, { x, y, w: bw, h: m.h });
+  const lit = nd.id === S.sel ? " lit" : "";
+  if (!isOpen(nd)) {
+    const tgl = nd.all.length ? `<g class="tgl" data-tgl="1" transform="translate(${bw - 26},${m.h / 2 - 9})"><rect width="18" height="18" rx="4"/><path d="M5 9h8M9 5v8"/></g>` : "";
+    const sub = nd.sub ? `<text class="sub" x="12" y="${m.h - 10}">${esc(nd.sub)}</text>` : "";
+    const bdgX = bw - (nd.all.length ? 34 : 12);
+    const ly = nd.sub ? 21 : m.h / 2 + 4;
+    const by = nd.sub ? 20 : m.h / 2 + 4;
+    const bdg = nd.badge ? `<text class="bdg" x="${bdgX}" y="${by}" text-anchor="end">${esc(nd.badge)}</text>` : "";
+    return `<g class="nd${nd.op ? " op" : ""} fam-${nd.fam}${lit}" data-id="${esc(nd.id)}" transform="translate(${x},${y})">
+      <rect class="face" width="${bw}" height="${m.h}" rx="8"/>
+      <text class="lab" x="12" y="${ly}">${esc(nd.label)}</text>${sub}${bdg}${tgl}
+    </g>`;
+  }
+  let s = `<g class="grp fam-${nd.fam}${lit}" data-id="${esc(nd.id)}" transform="translate(${x},${y})">
+    <rect class="frame" width="${bw}" height="${m.h}" rx="9"/>
+    <g class="head">
+      <path class="face" d="M1 9a8 8 0 0 1 8-8h${bw - 18}a8 8 0 0 1 8 8v${HEAD_H - 9}H1z"/>
+      <text class="lab" x="12" y="22">${esc(nd.label)}</text>
+      ${nd.badge ? `<text class="bdg" x="${bw - 34}" y="21" text-anchor="end">${esc(nd.badge)}</text>` : ""}
+      <g class="tgl" data-tgl="1" transform="translate(${bw - 26},8)"><rect width="18" height="18" rx="4"/><path d="M5 9h8"/></g>
+    </g>
+  </g>`;
+  let cy = y + HEAD_H + PAD;
+  const kw = bw - PAD * 2;
+  nd.all.forEach((c, idx) => {
+    const cm = measure(c);
+    if (idx > 0) {
+      const cx = x + bw / 2;
+      s += lineSvg(`M${cx} ${cy - GAP}V${cy - 2}`);
+    }
+    s += drawNode(c, x + PAD, cy, kw);
+    cy += cm.h + GAP;
+  });
+  return s;
+}
+
+function renderDiagram() {
+  POS.clear();
+  const model = M();
+  const cols = model.cols;
+  const colW = cols.map(c => Math.max(
+    NW,
+    textW(c.title, 11) + 20,
+    c.in ? textW(c.in[0], 13.5) + 16 : 0,
+    c.in ? textW(c.in[1], 10.5) + 16 : 0,
+    c.out ? textW(c.out[0], 13.5) + 16 : 0,
+    c.out ? textW(c.out[1], 10.5) + 16 : 0,
+    ...c.ids.map(id => measure(N(id)).w)
+  ));
+
+  const rightSet = new Set(cols[1].ids);
+  const crossLinks = model.links.filter(l => l[3] === "cross");
+  const maxCrossW = Math.max(60, ...crossLinks.map(l => textW(l[2], 10.5)));
+  const midGap = Math.max(116, maxCrossW + 44 + Math.max(0, crossLinks.length - 1) * 28);
+
+  const leftRails = model.links.filter(l => l[3] !== "cross" && !rightSet.has(l[0]));
+  const rightRails = model.links.filter(l => l[3] !== "cross" && rightSet.has(l[0]));
+  const railL = Math.max(32, ...leftRails.map(l => 34 + textW(l[2], 10.5) + 14));
+  const railR = Math.max(32, ...rightRails.map(l => 34 + textW(l[2], 10.5) + 14));
+
+  const x0 = railL, x1 = x0 + colW[0] + midGap;
+  const W = x1 + colW[1] + railR;
+  let H = 0, s = "", over = "";
+
+  cols.forEach((c, ci) => {
+    const x = ci === 0 ? x0 : x1, w = colW[ci], cx = x + w / 2;
+    let y = 22;
+    s += `<text class="col-h" x="${cx}" y="${y}" text-anchor="middle">${esc(c.title)}</text>`;
+    y += 18;
+    if (c.in) {
+      s += `<text class="io" x="${cx}" y="${y + 12}" text-anchor="middle">${esc(c.in[0])}</text>`;
+      s += `<text class="io-s" x="${cx}" y="${y + 27}" text-anchor="middle">${esc(c.in[1])}</text>`;
+      s += lineSvg(`M${cx} ${y + 34}V${y + 54}`);
+      y += 56;
+    }
+    c.ids.forEach((id, idx) => {
+      const nd = N(id), m = measure(nd);
+      if (idx > 0) s += lineSvg(`M${cx} ${y - 24}V${y - 2}`);
+      s += drawNode(nd, x, y, w);
+      y += m.h + 26;
+    });
+    if (c.out) {
+      s += lineSvg(`M${cx} ${y - 26}V${y - 2}`);
+      s += `<text class="io" x="${cx}" y="${y + 14}" text-anchor="middle">${esc(c.out[0])}</text>`;
+      s += `<text class="io-s" x="${cx}" y="${y + 29}" text-anchor="middle">${esc(c.out[1])}</text>`;
+      y += 44;
+    }
+    H = Math.max(H, y);
+  });
+
+  // クロス・レール接続線（ラベルが互いに重ならないようレーン位置と Y 座標を調整）
+  let lane = 0;
+  const usedCrossY = [];
+  model.links.forEach(([f, t, lab, kind]) => {
+    const a = POS.get(f), b = POS.get(t);
+    if (!a || !b) return;
+    if (kind === "cross") {
+      const nCross = crossLinks.length;
+      const gx = x0 + colW[0] + (nCross === 1 ? midGap / 2 : 34 + lane * ((midGap - 68) / Math.max(1, nCross - 1)));
+      const y1 = a.y + Math.min(a.h - 14, 24 + lane * 18);
+      const y2 = b.y + 18;
+      lane++;
+      const dir = y2 >= y1 ? 1 : -1;
+      if (Math.abs(y2 - y1) < 12) {
+        s += lineSvg(`M${a.x + a.w} ${y1}H${b.x - 2}`, "cross");
+      } else {
+        s += lineSvg(`M${a.x + a.w} ${y1}H${gx - 6}q6 0 6 ${dir * 6}V${y2 - dir * 6}q0 ${dir * 6} 6 ${dir * 6}H${b.x - 2}`, "cross");
+      }
+      let ly = (y1 + y2) / 2 - 4;
+      while (usedCrossY.some(py => Math.abs(py - ly) < 18)) ly += 18;
+      usedCrossY.push(ly);
+      over += `<text class="elab cross" x="${gx}" y="${ly}" text-anchor="middle">${esc(lab)}</text>`;
+    } else {
+      const fr = rightSet.has(f);
+      const gx = fr ? x1 + colW[1] + 22 : x0 - 22;
+      const d = fr ? 1 : -1;
+      const y1 = a.y + a.h - 14, y2 = b.y + 18;
+      const xs = fr ? a.x + a.w : a.x, xe = fr ? b.x + b.w + 2 : b.x - 2;
+      s += lineSvg(`M${xs} ${y1}H${gx - d * 6}q${d * 6} 0 ${d * 6} 6V${y2 - 6}q0 6 ${-d * 6} 6H${xe}`, "rail");
+      over += `<text class="elab rail" x="${gx + d * 6}" y="${(y1 + y2) / 2 + 3}" text-anchor="${fr ? "start" : "end"}">${esc(lab)}</text>`;
+    }
+  });
+
+  const defs = `<defs>
+    <marker id="ah" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path class="ah" d="M0 1l7 3-7 3z"/></marker>
+    <marker id="ah-cross" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path class="ah cross" d="M0 1l7 3-7 3z"/></marker>
+    <marker id="ah-rail" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path class="ah rail" d="M0 1l7 3-7 3z"/></marker>
+  </defs>`;
+  $("canvas").innerHTML = `<svg data-w="${W}" data-h="${H + 16}" viewBox="0 0 ${W} ${H + 16}">${defs}${s}${over}</svg>`;
+  applyZoom();
+}
+
+function scaleNow() {
+  const svg = $("canvas").firstChild;
+  if (!svg) return 1;
+  const w = +svg.dataset.w;
+  return S.zoom ?? Math.min(1.2, Math.max(0.45, ($("canvas").clientWidth - 22) / w));
+}
+function applyZoom() {
+  const svg = $("canvas").firstChild;
+  if (!svg) return;
+  const z = scaleNow();
+  svg.setAttribute("width", svg.dataset.w * z);
+  svg.setAttribute("height", svg.dataset.h * z);
+  $("z-fit").classList.toggle("active", S.zoom == null);
+}
+function showInCanvas(id) {
+  const p = POS.get(id), c = $("canvas");
+  if (!p || !c.firstChild) return;
+  const svg = c.firstChild, z = scaleNow();
+  const ox = svg.getBoundingClientRect().left - c.getBoundingClientRect().left + c.scrollLeft;
+  const y = p.y * z + 10, h = Math.min(p.h * z, c.clientHeight - 40);
+  const x = ox + p.x * z, w = Math.min(p.w * z, c.clientWidth - 20);
+  if (y < c.scrollTop + 8 || y + h > c.scrollTop + c.clientHeight - 8)
+    c.scrollTop = y - Math.max(20, (c.clientHeight - h) / 3);
+  if (x < c.scrollLeft || x + w > c.scrollLeft + c.clientWidth)
+    c.scrollLeft = x - Math.max(10, (c.clientWidth - w) / 2);
+}
+
+/* ============================================================================
+ * コードペイン（入れ子 / ファイル全体 + 形・サイズ注釈）
+ * ========================================================================== */
+const KW = /\b(void|bool|int|short|char|float|double|const|unsigned|return|if|else|for|while|do|break|struct|typedef|true|false|NULL|int32_t|int16_t|uint16_t|size_t)\b/g;
+const PP = /^(#\w+)/;
+
+function hl(text) {
+  const cmIdx = text.indexOf("//");
+  const code = cmIdx < 0 ? text : text.slice(0, cmIdx);
+  const cm = cmIdx < 0 ? "" : text.slice(cmIdx);
+  const htmlCode = code.split(/("(?:[^"\\]|\\.)*")/).map((p, i) => {
+    if (i % 2) return `<span class="s">${esc(p)}</span>`;
+    return esc(p)
+      .replace(PP, `<span class="t">$1</span>`)
+      .replace(KW, `<span class="k">$1</span>`)
+      .replace(/\b([a-z_][a-z0-9_]*)\s*(?=\()/gi, `<span class="f">$1</span>`);
+  }).join("");
+  return htmlCode + (cm ? `<span class="c">${esc(cm)}</span>` : "");
+}
+
+function inside(owner) {
+  const out = [];
+  const rec = nd => { out.push(nd); if (!nd.fn) nd.all.forEach(rec); };
+  (owner.isSec ? owner.nodes : owner.all).forEach(rec);
+  return out;
+}
+
+function renderBlock(owner, depth) {
+  const model = M(), f = srcOf(owner), lines = model.src[f.file];
+  const nodes = inside(owner), sel = N(S.sel);
+  const shapes = model.shapes[f.file] || {};
+  const selHere = sel.owner === owner ? sel : null;
+  const pad = "  ".repeat(depth);
+  let out = "";
+  for (let no = f.a; no <= f.b; no++) {
+    const t = lines[no - 1] ?? "";
+    const cover = nodes.filter(x => x.at[0] <= no && no <= x.at[1]);
+    cover.sort((p, q) => (p.at[1] - p.at[0]) - (q.at[1] - q.at[0]));
+    const target = cover[0];
+    const isSel = selHere && selHere.at[0] <= no && no <= selHere.at[1];
+    const fnEnds = nodes.filter(x => x.fn && x.at[1] === no);
+    const opened = fnEnds.filter(x => isOpen(x));
+    const closed = fnEnds.filter(x => !isOpen(x));
+    out += `<div class="ln${target ? " link" : ""}${isSel ? " sel" : ""}"${target ? ` data-id="${esc(target.id)}"` : ""}>` +
+      `<span class="no">${no}</span><span>${pad}${hl(t) || " "}</span>` +
+      (S.shapes && shapes[no] ? `<span class="shp">→ ${esc(shapes[no])}</span>` : "") +
+      closed.map(x => `<button type="button" class="tg" data-open="${esc(x.id)}">＋ ${esc(x.fn.qual)}</button>`).join("") +
+      `</div>`;
+    opened.forEach(x => {
+      out += `<div class="blk fam-${x.fam}" style="margin-left:${16 + depth * 4}px">` +
+        `<div class="blk-h"><button type="button" class="tg" data-open="${esc(x.id)}">− 閉じる</button>` +
+        `<span>${esc(x.fn.qual)}</span><span style="color:var(--muted);font-weight:400">${esc(x.fn.file)}:${x.fn.a}-${x.fn.b}</span></div>` +
+        renderBlock(x, depth + 1) + `</div>`;
+    });
+  }
+  return out;
+}
+
+function renderCode(scroll = true) {
+  const model = M(), sel = N(S.sel), el = $("code"), top = el.scrollTop;
+  document.querySelectorAll("[data-view]").forEach(b => b.classList.toggle("active", b.dataset.view === S.view));
+  $("b-shape").classList.toggle("active", S.shapes);
+  $("b-shape").disabled = S.view === "file";
+  const f = srcOf(sel.owner);
+  $("file-name").textContent = `${f.file}:${sel.at[0]}${sel.at[1] > sel.at[0] ? "-" + sel.at[1] : ""}`;
+  if (S.view === "file") {
+    const lines = model.src[f.file];
+    el.innerHTML = `<pre>` + lines.map((t, i) =>
+      `<div class="ln${sel.at[0] <= i + 1 && i + 1 <= sel.at[1] ? " sel" : ""}"><span class="no">${i + 1}</span><span>${hl(t) || " "}</span></div>`
+    ).join("") + `</pre>`;
+  } else {
+    const sec = model.tree;
+    el.innerHTML = `<pre><div class="sec-h">${esc(sec.title)} <span class="meta">${esc(sec.file)}:${sec.a}-${sec.b}</span></div>` + renderBlock(sec, 0) + `</pre>`;
+  }
+  if (!scroll) { el.scrollTop = top; return; }
+  const row = el.querySelector(".ln.sel");
+  if (row) {
+    const y = row.getBoundingClientRect().top - el.getBoundingClientRect().top + top;
+    el.scrollTop = y >= top + 10 && y < top + el.clientHeight * 0.6 ? top : y - 64;
+    el.scrollLeft = 0;
+  }
+}
+
+/* ============================================================================
+ * 詳細ペイン（わかりやすい説明 + リソースメーター + 技術詳細）
+ * ========================================================================== */
+function renderDetail() {
+  const nd = N(S.sel), path = pathOf(nd), f = srcOf(nd.owner);
+  const easy = nd.easy || ["", "", ""];
+  const metersHtml = nd.meters ? `<div class="meters fam-${nd.fam}">` + nd.meters.map(m =>
+    `<div class="meter"><div class="meter-h"><span>${esc(m.k)}</span><span class="meter-v">${esc(m.v)}</span></div>` +
+    `<div class="meter-bar"><i style="width:${Math.max(4, Math.min(100, m.p))}%"></i></div>` +
+    `<div class="meter-sub">${esc(m.sub)}</div></div>`
+  ).join("") + `</div>` : "";
+
+  const rows = [];
+  (nd.kv || []).forEach(([k, v]) => rows.push([k, `<span class="memo">${esc(v)}</span>`]));
+  rows.push(["コード位置", `${esc(f.file)}:${nd.at[0]}${nd.at[1] > nd.at[0] ? "-" + nd.at[1] : ""}`]);
+  if (nd.fn) rows.push(["内部関数", `${esc(nd.fn.qual)} — ${esc(nd.fn.file)}:${nd.fn.a}-${nd.fn.b}`]);
+
+  $("detail").innerHTML = `
+    <nav class="crumb" aria-label="位置">
+      ${path.map((p, i) => i < path.length - 1 ? `<button type="button" data-go="${esc(p.id)}">${esc(p.label)}</button> ›` : `<span>${esc(p.label)}</span>`).join(" ")}
+    </nav>
+    <div class="hd fam-${nd.fam}">
+      <h2>${esc(nd.label)}</h2>
+      ${nd.badge ? `<span class="pill">${esc(nd.badge)}</span>` : ""}
+      ${nd.all.length ? `<button type="button" class="btn${isOpen(nd) ? "" : " active"}" data-open="${esc(nd.id)}">${isOpen(nd) ? "− 閉じる" : "＋ 中を開く"}</button>` : ""}
+    </div>
+    <div class="easy">
+      <p class="what">${esc(easy[0])}</p>
+      <dl>
+        ${easy[1] ? `<dt>なぜそうしている？</dt><dd>${esc(easy[1])}</dd>` : ""}
+        ${easy[2] ? `<dt>ESP32-S3 での要点</dt><dd>${esc(easy[2])}</dd>` : ""}
+      </dl>
+    </div>
+    ${metersHtml}
+    <table class="kv">
+      ${rows.map(([k, v]) => `<tr><th>${esc(k)}</th><td class="txt">${v}</td></tr>`).join("")}
+      ${nd.all.length ? `<tr><th>中の処理</th><td class="txt"><div class="chips">${nd.all.map(c =>
+        `<button type="button" class="chip fam-${c.fam}" data-go="${esc(c.id)}">${esc(c.label)}${c.badge ? " " + esc(c.badge) : ""}</button>`
+      ).join("")}</div></td></tr>` : ""}
+    </table>
+  `;
+  $("detail").scrollTop = 0;
+}
+
+/* ============================================================================
+ * 操作・イベント
+ * ========================================================================== */
+function order() {
+  const out = [];
+  const rec = x => { out.push(x.id); if (isOpen(x)) x.all.forEach(rec); };
+  M().tree.nodes.forEach(rec);
+  return out;
+}
+function reveal(nd) { for (let p = nd.parent; p; p = p.parent) S.open.add(p.id); }
+function select(id) { const nd = N(id); if (!nd) return; S.sel = id; reveal(nd); render(); }
+function toggleNode(id) {
+  const nd = N(id); if (!nd || !nd.all.length) return;
+  reveal(nd);
+  if (S.open.has(id)) {
+    [...S.open].forEach(o => { if (o === id || o.startsWith(id + "/")) S.open.delete(o); });
+  } else {
+    S.open.add(id);
+  }
+  S.sel = id;
+  render();
+}
+function setMode(mode) {
+  if (!MODELS[mode]) return;
+  S.mode = mode;
+  S.cmp = false;
+  S.open.clear();
+  const first = MODELS[mode].tree.nodes[0];
+  S.sel = first.id;
+  // 最初の主要グループを開いた状態にして見通しを良くする
+  const mainGrp = MODELS[mode].tree.nodes.find(n => n.all.length > 0 && n.fn) || first;
+  if (mainGrp.all.length) S.open.add(mainGrp.id);
+  S.zoom = null;
+  render();
+}
+function setTab(t) {
+  document.querySelector(".bh").dataset.tab = t;
+  document.querySelectorAll("#tabs button").forEach(b => b.classList.toggle("active", b.dataset.tab === t));
+}
+function peek() {
+  const nd = N(S.sel), o = order(), i = o.indexOf(S.sel);
+  $("peek").innerHTML = `<div><b>${esc(nd.label)}</b><p>${esc((nd.easy || [""])[0])}</p></div>` +
+    `<div class="act">${nd.all.length ? `<button type="button" data-open="1">${isOpen(nd) ? "− 閉じる" : "＋ 中を開く"}</button>` : ""}` +
+    `<button type="button" class="main" data-tab="detail">くわしい説明</button></div>`;
+  $("w-prev").disabled = i <= 0;
+  $("w-next").disabled = i >= o.length - 1;
+}
+function foot() {
+  const m = M();
+  $("foot").innerHTML = S.cmp
+    ? `ESP32-S3 向け TTS 比較マトリクス — 各方式のカードをクリックするとインタラクティブな構成図・コードビューアへ移動します。`
+    : `操作: 図の箱をクリックで選択、ダブルクリック / ＋− で開閉、矢印キーと Enter でも移動可。 | 対象: <a href="${m.repoUrl}" target="_blank" rel="noopener">${esc(m.repo)}</a> — ${esc(m.summary)}（${esc(m.license)}）`;
+}
+function render(scroll = true) {
+  $("split").hidden = S.cmp;
+  $("cmp-view").hidden = !S.cmp;
+  $("dia-tools").hidden = S.cmp;
+  $("tabs").hidden = S.cmp;
+  $("b-cmp").classList.toggle("active", S.cmp);
+  document.querySelectorAll("[data-mode]").forEach(b => b.classList.toggle("active", !S.cmp && b.dataset.mode === S.mode));
+  if (S.cmp) {
+    renderCompareView();
+    foot();
+    history.replaceState(null, "", "#compare");
+    return;
+  }
+  renderDiagram();
+  renderCode(scroll);
+  renderDetail();
+  showInCanvas(S.sel);
+  $("b-all").disabled = !N(S.sel).all.length;
+  peek();
+  foot();
+  history.replaceState(null, "", `#${S.mode}/${S.sel}`);
+}
+
+document.querySelectorAll("[data-mode]").forEach(b => b.addEventListener("click", () => setMode(b.dataset.mode)));
+$("b-cmp").addEventListener("click", () => { S.cmp = !S.cmp; render(); });
+document.querySelectorAll("[data-view]").forEach(b => b.addEventListener("click", () => { S.view = b.dataset.view; renderCode(); }));
+$("b-shape").addEventListener("click", () => { S.shapes = !S.shapes; renderCode(false); });
+$("b-all").addEventListener("click", () => { const rec = nd => { if (nd.all.length) { S.open.add(nd.id); nd.all.forEach(rec); } }; rec(N(S.sel)); render(); });
+$("b-none").addEventListener("click", () => { S.open.clear(); S.sel = pathOf(N(S.sel))[0].id; render(); });
+const zoomBy = k => { S.zoom = Math.min(2.2, Math.max(0.35, scaleNow() * k)); applyZoom(); showInCanvas(S.sel); };
+$("z-in").addEventListener("click", () => zoomBy(1.18));
+$("z-out").addEventListener("click", () => zoomBy(1 / 1.18));
+$("z-fit").addEventListener("click", () => { S.zoom = null; applyZoom(); showInCanvas(S.sel); });
+
+$("canvas").addEventListener("click", e => {
+  const g = e.target.closest("[data-id]"); if (!g) return;
+  if (g.classList.contains("grp") && !e.target.closest(".head")) return;
+  if (e.target.closest("[data-tgl]")) toggleNode(g.dataset.id);
+  else if (e.detail === 2 && g.dataset.id === S.sel) toggleNode(g.dataset.id);
+  else if (g.dataset.id !== S.sel) select(g.dataset.id);
+});
+$("code").addEventListener("click", e => {
+  const t = e.target.closest("[data-open]"); if (t) return toggleNode(t.dataset.open);
+  if (String(getSelection())) return;
+  const l = e.target.closest("[data-id]"); if (l && l.dataset.id !== S.sel) select(l.dataset.id);
+});
+$("detail").addEventListener("click", e => {
+  const t = e.target.closest("[data-open],[data-go]"); if (!t) return;
+  if (t.dataset.open) { toggleNode(t.dataset.open); if (MQ.matches) setTab("dia"); }
+  else select(t.dataset.go);
+});
+$("tabs").addEventListener("click", e => { const b = e.target.closest("[data-tab]"); if (b) setTab(b.dataset.tab); });
+$("peek").addEventListener("click", e => { const b = e.target.closest("button"); if (b) b.dataset.open ? toggleNode(S.sel) : setTab(b.dataset.tab); });
+$("w-prev").addEventListener("click", () => { const o = order(), i = o.indexOf(S.sel); if (i > 0) select(o[i - 1]); });
+$("w-next").addEventListener("click", () => { const o = order(), i = o.indexOf(S.sel); if (i < o.length - 1) select(o[i + 1]); });
+
+document.addEventListener("keydown", e => {
+  if (S.cmp || e.ctrlKey || e.metaKey || e.altKey || (e.target.closest("button, a") && e.key === "Enter")) return;
+  const nd = N(S.sel), o = order(), i = o.indexOf(S.sel);
+  if (e.key === "ArrowDown" && i < o.length - 1) select(o[i + 1]);
+  else if (e.key === "ArrowUp" && i > 0) select(o[i - 1]);
+  else if (e.key === "ArrowRight") { if (nd.all.length) isOpen(nd) ? select(nd.all[0].id) : toggleNode(nd.id); }
+  else if (e.key === "ArrowLeft") { if (isOpen(nd)) toggleNode(nd.id); else if (nd.parent) select(nd.parent.id); }
+  else if (e.key === "Enter") toggleNode(nd.id);
+  else return;
+  e.preventDefault();
+});
+
+function bindDivider(div, a, b) {
+  div.addEventListener("pointerdown", e => {
+    e.preventDefault(); div.setPointerCapture(e.pointerId); div.classList.add("dragging");
+    const ra = $(a).getBoundingClientRect(), rb = $(b).getBoundingClientRect();
+    const col = getComputedStyle(div.parentElement).flexDirection === "column";
+    const total = col ? ra.height + rb.height : ra.width + rb.width;
+    const st = col ? e.clientY : e.clientX, a0 = col ? ra.height : ra.width;
+    const move = ev => {
+      const v = Math.max(120, Math.min(total - 120, a0 + (col ? ev.clientY : ev.clientX) - st)) / total;
+      $(a).style.flex = `${v} 1 0`; $(b).style.flex = `${1 - v} 1 0`;
+    };
+    const up = () => { div.classList.remove("dragging"); div.removeEventListener("pointermove", move); div.removeEventListener("pointerup", up); };
+    div.addEventListener("pointermove", move); div.addEventListener("pointerup", up);
+  });
+}
+bindDivider($("divider"), "pane-left", "pane-right");
+bindDivider($("hdivider"), "pane-code", "pane-detail");
+new ResizeObserver(() => { if (!S.cmp && $("canvas").firstChild) applyZoom(); }).observe($("canvas"));
+
+// 初期化（URL ハッシュ復元）
+{
+  const h = decodeURIComponent(location.hash.slice(1));
+  if (h === "compare") {
+    S.cmp = true;
+  } else if (h) {
+    const [m, ...rest] = h.split("/");
+    if (MODELS[m]) {
+      S.mode = m;
+      const id = rest.join("/");
+      S.sel = N(id) ? id : MODELS[m].tree.nodes[0].id;
+      reveal(N(S.sel));
+    }
+  }
+  setTab("dia");
+  render();
+}
+</script>
+</body>
+</html>

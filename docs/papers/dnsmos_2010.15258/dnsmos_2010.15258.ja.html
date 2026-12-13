@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DNSMOS: 雑音抑圧器を評価するための非侵襲的・知覚的客観音声品質指標</title>
+<script>
+window.MathJax = {
+  tex: {
+    inlineMath: [['$', '$'], ['\\(', '\\)']],
+    displayMath: [['$$', '$$'], ['\\[', '\\]']],
+    processEscapes: true
+  },
+  svg: { fontCache: 'global' }
+};
+</script>
+<script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js" id="MathJax-script" async></script>
+<link rel="stylesheet" href="../paper.css">
+<script src="../paper.js" defer></script>
+<style>
+.fig-grid-3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  align-items: end;
+}
+.fig-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  align-items: end;
+}
+@media (max-width: 640px) {
+  .fig-grid-3, .fig-grid-2 {
+    grid-template-columns: 1fr;
+  }
+}
+.fig-panel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+.fig-panel img {
+  width: 100%;
+  height: auto;
+}
+.fig-subcap {
+  font-size: 0.84rem;
+  color: var(--muted);
+  text-align: center;
+  line-height: 1.4;
+}
+.num-col {
+  text-align: right !important;
+  font-variant-numeric: tabular-nums;
+}
+.center-col {
+  text-align: center !important;
+  font-variant-numeric: tabular-nums;
+}
+.keywords {
+  margin-top: 0.8em;
+  font-size: 0.86rem;
+  color: var(--muted);
+}
+</style>
+</head>
+<body data-paper="dnsmos">
+<div class="layout">
+  <aside class="toc-aside" aria-label="目次"></aside>
+  <article class="paper-article">
+<header class="paper-header">
+<h1>DNSMOS: 雑音抑圧器を評価するための非侵襲的・知覚的客観音声品質指標</h1>
+<p class="paper-en-title">DNSMOS: A Non-Intrusive Perceptual Objective Speech Quality metric to evaluate Noise Suppressors</p>
+<p class="authors">Chandan K A Reddy, Vishak Gopal, Ross Cutler</p>
+<p class="affil">Microsoft Corporation, Redmond, WA</p>
+<p class="email">chkarada@microsoft.com, vishak.gopal@microsoft.com, rcutler@microsoft.com</p>
+</header>
+
+<details class="toc-mobile"></details>
+
+<div class="abstract-box"><h2>概要</h2>
+<p id="abstract1.1">人間の知覚に対して最適化された音声品質を評価するうえで、人間による主観評価は「ゴールドスタンダード」である。知覚的客観指標は、主観スコアの代理（プロキシ）として機能する。従来から広く用いられている指標は参照用のクリーン音声信号を必要とするが、実際の録音環境ではそのようなクリーン信号は得られない。これまでの参照なし（no-reference）手法は人間の評価との相関が低く、研究コミュニティで広く採用されるには至っていない。これらの知覚的客観指標の最大の応用先の一つは、雑音抑圧アルゴリズムの評価である。本稿では、雑音抑圧器を評価するために設計された、多段階自己教師あり学習（multi-stage self-teaching）に基づく知覚的客観指標を提案する。提案手法は困難なテスト条件下でも良好に汎化し、人間の評価と高い相関を示す。</p>
+<p class="keywords"><strong>キーワード:</strong> 音声、知覚音声品質、客観指標、深層雑音抑圧器、評価指標（Speech, Perceptual Speech Quality, Objective Metric, Deep Noise Suppressor, Metric）</p>
+</div>
+
+<section id="S1"><h2>1 はじめに</h2>
+<p id="S1.p1.1">音声品質の主観評価は、音声強調（Speech Enhancement: SE）手法を評価するための最も信頼性の高い方法である [<a href="#bib.bib1">1</a>]。しかし、主観評価テストは多数の聴取者を必要とするためスケーラブルではなく、労力・時間・コストがかかる。人間の知覚に対して最適化された音声強調アルゴリズムを評価するためには、PESQ（Perceptual Evaluation of Speech Quality）[<a href="#bib.bib2">2</a>]、POLQA（Perceptual Objective Listening Quality Analysis）[<a href="#bib.bib3">3</a>]、および信号対歪み比（Signal to Distortion Ratio: SDR）といった従来の客観音声品質指標が広く用いられている。これらの指標の一部は、国際電気通信連合電気通信標準化部門（ITU-T）勧告 P.800 [<a href="#bib.bib4">4</a>] を用いて得られる主観的平均オピニオン評点（Mean Opinion Score: MOS）を予測するように設計されている。また、これらは品質スコアを算出するために参照用のクリーン音声を必要とする侵襲的（intrusive）指標でもある。しかし、知覚的に不変な変換を伴う音声強調タスクに用いた場合、人間の評価との相関が低いことが示されている [<a href="#bib.bib1">1</a>]。さらに、現実のシナリオではクリーン参照音声が得られないため、実録音の音声を侵襲的指標で評価することはできない。</p>
+<p id="S1.p2.1">ITU-T 勧告 P.563 は非侵襲的（non-intrusive）な手法であり、劣化信号に対して直接動作させることができる [<a href="#bib.bib5">5</a>]。しかし、P.563 は狭帯域（narrow-band）用途向けに開発されており、限られた劣化タイプに対してしかうまく機能しない。近年、深層ニューラルネットワーク（Deep Neural Networks: DNN）を用いて音声品質スコアを推定するアプローチが提案されている [<a href="#bib.bib6">6</a>, <a href="#bib.bib7">7</a>, <a href="#bib.bib8">8</a>]。これらの学習ベース手法の一部は、音声品質予測器を訓練する際の正解ラベル（ground truth）として他の客観指標を用いている。P.800 で得られた MOS を正解ラベルとしてモデルを訓練する既報手法はごくわずかである。文献 [<a href="#bib.bib9">9</a>] では、著者らは丁度可知差異（Just Noticeable Difference: JND）を識別するようにモデルを訓練した。人間の実評価で訓練された MOS 予測器は、PESQ や POLQA といった他の客観指標を予測するよう訓練されたものよりも信頼性が高い。学習されたモデルの精度と頑健性は、人間ラベルの品質だけでなく、音声クリップの量と多様性にも依存する。特に音声強調タスクにおいて、多様な音声劣化に対して頑健に汎化できるモデルを訓練するための大規模な人間ラベル付きデータセットは公開されていない。学習ベース手法は限定的かつ小規模なテストセット上で人間の評価と高い相関を示すものの、侵襲的客観指標の一部ほど広く利用されている音声品質指標は存在しない。雑音抑圧や音声強調の分野における論文の多くは、PESQ、POLQA、SDR といった侵襲的音声品質指標を用いて、合成雑音重畳音声テストセット上で手法を評価している。</p>
+<p id="S1.p3.1">本稿では、DNSMOS と呼ばれる頑健な客観的知覚音声品質指標を開発した。DNSMOS は MOS 推定値に基づいて様々な深層雑音抑圧（Deep Noise Suppression: DNS）手法を極めて高い精度で順位付け（stack rank）できることから、この名称が付けられている。単純な畳み込みニューラルネットワーク（Convolutional Neural Network: CNN）ベースのモデルを、ITU-T P.808 [<a href="#bib.bib10">10</a>, <a href="#bib.bib11">11</a>] を用いて得られた人間の正解評価データで訓練した。P.808 は再現性の高いオンライン主観評価フレームワークであり、各モデルを統計的に有意な数のクリップにわたる平均値として評価する場合に、雑音抑圧モデルを高い精度で順位付けできることが示されている。しかし、クリップ単位の P.808 評価値は様々な要因によりノイズを含み得る。人間の評価に固有のノイズにより、同一のクリップであっても異なる P.808 実行回ではクリップあたりの絶対 MOS 値が変動することがある [<a href="#bib.bib12">12</a>]。また、スパム除去の結果としてクリップあたりの評価数にもばらつきが生じる。さらに、P.808 実装のスパムフィルタリング論理の限界により、すべてのスパマーが除外しきれない可能性もある。ノイズを含むラベルの存在下で学習するため、我々は<em>継続的生涯学習（continual lifelong learning）</em> [<a href="#bib.bib13">13</a>] に着想を得た多段階自己教師あり学習（multi-stage self-teaching）モデルを訓練する。多段階訓練によって相関が大幅に向上し、訓練セットで用いられたものとは大きく異なる他の劣化タイプに対しても驚くほど良好に汎化することを示す。DNSMOS は多様な音声劣化に対して高い汎化性能を示すため、我々の音声・音響研究において極めて有用であることがわかった。そこで、他の研究者も利用できるよう DNSMOS を Azure サービスとして提供している。API の詳細は <a href="https://www.microsoft.com/en-us/research/dns-challenge/dnsmos" target="_blank" rel="noopener">www.microsoft.com/en-us/research/dns-challenge/dnsmos</a> にて公開されている。</p>
+</section>
+
+<section id="S2"><h2>2 データと主観評価</h2>
+<p id="S2.p1.1">合成音声と実録音を組み合わせた 600 個の雑音重畳音声テストクリップを用いた。合成テストセットは、無残響クリップと残響ありクリップの両方から構成される。実録音は、多様な雑音タイプ、信号対雑音比（Signal to Noise Ratio: SNR）、および目標音量レベルのもとで収録された。テストセットは 100 種類以上の雑音タイプと話者を含んでいる。これらのテストセットの作成方法の詳細は文献 [<a href="#bib.bib11">11</a>] を参照されたい。これら 600 クリップを 200 種類以上の異なる雑音抑圧手法で処理した。これらの手法の中には全体的な音声品質を改善するものもあったが、雑音の過剰抑圧や抑圧不足の結果として様々なアーティファクトを生じさせ、音声歪みや雑音歪みを引き起こすものもあった。処理済みクリップの音声品質評価は、非常に悪い（$\text{MOS}=1$）から非常に良い（$\text{MOS}=5$）まで多岐にわたった。訓練データにおける MOS スコアの分布を図 <a href="#S2.F1">1</a>(a) に示す。スコアは大きく偏っており、評価の大部分は $3 &lt; \text{MOS} &lt; 4$ の範囲に集中し、両裾の評価は少ない。また、図 <a href="#S2.F1">1</a>(a) の分布は、現在の最先端雑音抑圧技術であっても全体の分布を MOS 4 以上に押し上げるにはまだ十分でないことも示している。図 <a href="#S2.F1">1</a>(b) は訓練セットにおけるクリップあたりの評価数（投票数）の分布を示す。分布の偏りは、スパム評価を除外する過程で一部の評価が削除されたことによる。また、一部の実験ではクリップあたり 10 評価を用い、他の実験では 5 評価を用いたことも影響している。図 <a href="#S2.F1">1</a>(c) はクリップあたりの標準偏差の分布を示す。標準偏差が 1 MOS を超えるクリップが相当数存在しており、音声クリップの評価が本質的に高い主観性を持つことを示している。クリップあたりの評価数を増やせば標準偏差は小さくなるが、コストも増加する。</p>
+<p id="S2.p2.1">人間による主観評価は、数か月にわたって実施された複数回の P.808 実験（run）で収集された。各 P.808 実験では複数の雑音抑圧手法が比較された。各実験には、アンカーとして最高性能の雑音抑圧器、元の雑音重畳音声、および過去の実験で中間の知覚品質を示した数種類の手法が含まれていた。そのため、一部のクリップは複数回評価されている。合計で、正解ラベルとしての MOS スコアが付与された約 120,000 個の音声クリップを得た。各音声クリップの平均長は約 9 秒であった。文献 [<a href="#bib.bib10">10</a>] において、特定のモデルで処理されたクリップ全体にわたって評価値を平均した場合、P.808 は実験回間で高いスピアマン順位相関係数（SRCC）を持ち、再現性が極めて高いことを示している。しかし、評価者が異なり、また人間は様々なバイアスによって知覚タスクにおいて一貫性を欠く傾向があるため、スコアの絶対値は P.808 実験回ごとに変動する。</p>
+
+<figure id="S2.F1">
+  <div class="fig-grid-3">
+    <div class="fig-panel" id="S2.F1.sf1">
+      <img src="fig1_a.png" alt="MOS 評価値の分布">
+      <div class="fig-subcap">(a) MOS 評価値の分布</div>
+    </div>
+    <div class="fig-panel" id="S2.F1.sf2">
+      <img src="fig1_b.png" alt="投票数の分布">
+      <div class="fig-subcap">(b) 投票数の分布</div>
+    </div>
+    <div class="fig-panel" id="S2.F1.sf3">
+      <img src="fig1_c.png" alt="クリップあたりの標準偏差の分布">
+      <div class="fig-subcap">(c) クリップあたりの標準偏差の分布</div>
+    </div>
+  </div>
+  <figcaption><strong>図 1</strong>: 訓練セットの統計量。</figcaption>
+</figure>
+</section>
+
+<section id="S3"><h2>3 DNSMOS</h2>
+
+<section id="S3.SS1"><h3>3.1 ラベルバイアス存在下での学習</h3>
+<p id="S3.SS1.p1.1">P.808 の実験回間での絶対値の変動は、同一の音声クリップに異なる評価値が含まれる訓練データから MOS スコアを予測するモデルを学習する際の課題となり得る。先行研究より、分類タスクにおいてはノイズが存在しても DNN モデルが良好に汎化できることが知られている [<a href="#bib.bib14">14</a>, <a href="#bib.bib15">15</a>]。異なる実験回からの絶対スコアの変動は、ラベル中のノイズとして扱うことができる。また、評価数が少ないクリップも標準偏差が大きいためノイズとして扱える。さらに、評価値の変動には他の未知の人間バイアスも関与している。我々は当初、利用可能なすべてのデータを一切加工せずそのまま用いて深層モデルを訓練する直接的なアプローチをとった。このモデルは実験回をまたいだ評価値の加重平均を学習する傾向があり、他のバイアスも平均化しようとする。この単純なアプローチは、訓練セットに非常に近いデータでテストした場合には人間の評価と良好な相関を示した。しかし、訓練データとは大きく異なる、より困難なテストセットで評価すると相関が低下した。</p>
+<p id="S3.SS1.p2.1">我々は、自己教師ありモデル（self-teaching model）を数段階にわたって訓練することにより、予測器の汎化性能と精度を向上させた。文献 [<a href="#bib.bib16">16</a>] では、ノイズを含む弱ラベル条件下での二値交差エントロピー損失を用いた分類タスクにおいて、汎化性能を高めるために一連の自己教師（self-teacher）が用いられた。我々はこれと同様のアプローチを、平均二乗誤差（Mean Squared Error: MSE）を損失関数とする本稿の回帰問題に適用する。より大きな教師モデルを用いてソフトラベルを生成し小さな生徒モデルを訓練する知識蒸留とは異なり、我々は教師と生徒の双方に同一のモデルアーキテクチャを用いるため、自己教師（self-teacher）と呼ぶ。生徒モデルは、1 つまたは複数の教師モデルの予測値と元の人間の MOS 評価値との加重平均を目標値として使用する。最初の教師モデル $\mathbf{M}_{0}$ は、元の人間の正解 MOS 評価値 $\mathbf{r}$ を用いて損失が飽和するまで訓練される。段階 $s$ における生徒モデル $\mathbf{M}_{s}$ は、次式で与えられる新しい目標値を用いて訓練される。</p>
+<div class="eq" id="S3.E1">
+$$\hat{\mathbf{r}}_{s} = \alpha_{0}\mathbf{r} + \sum_{i=0}^{s-1}\alpha_{i+1}\hat{\mathbf{r}}_{i} \tag{1}$$
+</div>
+<p id="S3.SS1.p2.2">ここで、$\hat{\mathbf{r}}_{i}$ はモデル $\mathbf{M}_{i}$ の予測値であり、$\sum_{i=0}^{s}\alpha_{i} = 1$ である。本研究では $s$ を最大 2 に制限した。ノイズ分布に関するいくつかの仮定のもとでは、$s &gt; 0$ に対して $\mathbf{M}_{s}$ が $\mathbf{M}_{0}$ より優れることを理論的に証明できる。我々の場合のノイズ分布は複雑であるため、適切に選択された $\alpha$ の値のもとで $\mathbf{M}_{i}$ の予測 MOS が $\mathbf{M}_{0}$ より高い精度を達成することを経験的実験によって示す。</p>
+</section>
+
+<section id="S3.SS2"><h3>3.2 特徴量</h3>
+<p id="S3.SS2.p1.1">近年、音声強調 [<a href="#bib.bib17">17</a>]、音声・音楽合成 [<a href="#bib.bib18">18</a>]、音響モデリング [<a href="#bib.bib19">19</a>] などのタスクにおいて、モデル内部で特徴量を直接学習する手法が成功を収めている。しかしこれらの研究は、時間領域波形を用いる場合、汎化性能を確保するためにより大規模なモデルをより大きく多様なデータセットで訓練する必要があることを示している。正解 MOS スコアは、16 kHz でサンプリングされた平均長 9 秒の音声クリップに対して得られている。これをそのままベクトルとして扱うと入力次元が非常に大きくなり、入力特徴量を圧縮・抽出するために多数の層が必要となる。我々は入力特徴量として対数パワーメルスペクトログラム（Log power Mel spectrogram）を用いた。これは人間の知覚と良好に相関し、音声品質の分析において非常に有効であることが実証されているためである [<a href="#bib.bib7">7</a>]。スペクトル特徴量には、フレーム長 20 ms、ホップ長 10 ms、メル周波数帯域数 120 を用いた。入力特徴量はその後デシベル（dB）スケールに変換される。</p>
+</section>
+
+<section id="S3.SS3"><h3>3.3 予測モデル</h3>
+<p id="S3.SS3.p1.1">MOS スコアを予測するために、様々な構成の CNN ベースモデルを検討した。最も高い性能を示したモデルのアーキテクチャを表 <a href="#S3.T1">1</a> に示す。これはすべての $\mathbf{M}$ に共通のアーキテクチャである。モデルへの入力は、16 kHz でサンプリングされた長さ 9 秒のクリップからフレーム長 20 ms、ホップ長 10 ms で計算した 120 バンドの対数パワーメルスペクトログラムであり、入力次元は $900 \times 120$ となる。モデルはバッチサイズ 32、Adam 最適化手法、MSE 損失関数を用いて、損失が飽和するまで訓練した。表 <a href="#S3.T1">1</a> の各 Conv 層の後にバッチ正規化（batch normalization）層を追加する実験も行った。しかし、バッチ正規化を追加すると、音量の小さいクリップに対する予測精度が低下した。人間は振幅の小さいクリップに対して低い評価を与える傾向があるため、モデルにはデータの目標音量レベルの変動を捉えさせる必要がある。そのため、あらゆる特徴量正規化を避けることとした。また、CNN の後に LSTM を接続する構成など、他のネットワークアーキテクチャも検討したが、表 <a href="#S3.T1">1</a> のモデルが最も高い汎化性能を示し、かつ計算複雑度も最小であった。</p>
+
+<div id="S3.T1">
+<p class="tabcap"><strong>表 1</strong>: DNSMOS 予測モデル</p>
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr>
+      <th>層（Layer）</th>
+      <th class="num-col">出力次元（Output dimension）</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Input</td>
+      <td class="num-col">900 &times; 120 &times; 1</td>
+    </tr>
+    <tr>
+      <td>Conv: 32, (3 &times; 3), &lsquo;ReLU&rsquo;</td>
+      <td class="num-col">900 &times; 120 &times; 32</td>
+    </tr>
+    <tr>
+      <td>MaxPool: (2 &times; 2), Dropout(0.3)</td>
+      <td class="num-col">450 &times; 60 &times; 32</td>
+    </tr>
+    <tr>
+      <td>Conv: 32, (3 &times; 3), &lsquo;ReLU&rsquo;</td>
+      <td class="num-col">450 &times; 60 &times; 32</td>
+    </tr>
+    <tr>
+      <td>MaxPool: (2 &times; 2), Dropout(0.3)</td>
+      <td class="num-col">225 &times; 30 &times; 32</td>
+    </tr>
+    <tr>
+      <td>Conv: 32, (3 &times; 3), &lsquo;ReLU&rsquo;</td>
+      <td class="num-col">225 &times; 30 &times; 32</td>
+    </tr>
+    <tr>
+      <td>MaxPool: (2 &times; 2), Dropout(0.3)</td>
+      <td class="num-col">112 &times; 15 &times; 32</td>
+    </tr>
+    <tr>
+      <td>Conv: 64, (3 &times; 3), &lsquo;ReLU&rsquo;</td>
+      <td class="num-col">112 &times; 15 &times; 64</td>
+    </tr>
+    <tr>
+      <td>GlobalMaxPool</td>
+      <td class="num-col">1 &times; 64</td>
+    </tr>
+    <tr>
+      <td>Dense: 64, &lsquo;ReLU&rsquo;</td>
+      <td class="num-col">1 &times; 64</td>
+    </tr>
+    <tr>
+      <td>Dense: 64, &lsquo;ReLU&rsquo;</td>
+      <td class="num-col">1 &times; 64</td>
+    </tr>
+    <tr>
+      <td>Dense: 1</td>
+      <td class="num-col">1 &times; 1</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+</div>
+</section>
+</section>
+
+<section id="S4"><h2>4 実験結果</h2>
+
+<section id="S4.SS1"><h3>4.1 評価指標</h3>
+<p id="S4.SS1.p1.1">開発した客観指標の予測値と人間の正解評価値との間のピアソン相関係数（Pearson Correlation Coefficient: PCC）や MSE は、モデルの精度を測定するために一般的に用いられる [<a href="#bib.bib7">7</a>, <a href="#bib.bib8">8</a>]。前述の議論から、P.808 の相関は条件ごとのクリップ集合にわたって平均した場合に実験回間で高い再現性を持つことがわかっている。ここで条件とは、特定の音声強調モデルで強調されたクリップをまとめることや、SNR や残響時間 RT60 などの基準でグループ化することによって構成される。異なる実験回間でグループごとの平均評価値に対して算出した PCC は $0.9$ を超える。一方で、クリップあたりの評価ノイズが大きいため、同一のクリップに対して 2 つの異なる P.808 実験回間で算出した PCC は約 $0.5$ にとどまることも確認された。</p>
+<p id="S4.SS1.p2.1">したがって、異なる雑音抑圧器を順位付けするためには、各モデルについてテストセット全体にわたる評価値の平均を計算して評価を行う。そこで、モデルごとに平均化した人間の評価値と平均化した DNSMOS 値との間の SRCC および PCC を算出する。SRCC は、様々な音声強調モデルの順位付け精度を示す。</p>
+</section>
+
+<section id="S4.SS2"><h3>4.2 結果</h3>
+
+<section id="S4.SS2.SSS1"><h4>4.2.1 DNSMOS と他の客観音声品質指標の比較</h4>
+<p id="S4.SS2.SSS1.p1.1">表 <a href="#S3.T2">2</a> は、Interspeech DNS Challenge ブラインドテスト結果 [<a href="#bib.bib11">11</a>] において算出された、人間の評価値と広く用いられている PESQ、POLQA、SDR、および DNSMOS ($\mathbf{M}_{0}$) との間の PCC と SRCC を示している。この結果から、SDR は MOS との相関が低いことがわかる。PESQ と POLQA はまずまずの PCC と SRCC を示す。しかし、第 1 段階の DNSMOS モデル（$\mathbf{M}_{0}$）は他の客観指標よりも大幅に高い相関を示し、音声強調モデルの順位付けにおいて極めて信頼性が高い。図 <a href="#S4.F2">2</a> の散布図からも、DNSMOS が SDR、PESQ、POLQA よりも MOS と良く一致していることがわかる。PESQ と POLQA はいずれもグラフの左上にクラスタが形成されており、人間以上に特定のアーティファクトに厳しいペナルティを科す傾向があることを示している。</p>
+
+<div id="S3.T2">
+<p class="tabcap"><strong>表 2</strong>: DNSMOS と広く用いられている他の客観指標の相関</p>
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr>
+      <th class="center-col">指標</th>
+      <th class="center-col">PESQ</th>
+      <th class="center-col">SDR</th>
+      <th class="center-col">POLQA</th>
+      <th class="center-col">DNSMOS ($\mathbf{M}_{0}$)</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td class="center-col">PCC</td>
+      <td class="center-col">0.78</td>
+      <td class="center-col">0.23</td>
+      <td class="center-col">0.79</td>
+      <td class="center-col"><strong>0.93</strong></td>
+    </tr>
+    <tr>
+      <td class="center-col">SRCC</td>
+      <td class="center-col">0.82</td>
+      <td class="center-col">0.25</td>
+      <td class="center-col">0.84</td>
+      <td class="center-col"><strong>0.94</strong></td>
+    </tr>
+  </tbody>
+</table>
+</div>
+</div>
+
+<figure id="S4.F2">
+  <div class="fig-grid-2">
+    <div class="fig-panel" id="S4.F2.sf1">
+      <img src="pesq_mos.png" alt="MOS vs PESQ">
+      <div class="fig-subcap">(a) MOS vs PESQ</div>
+    </div>
+    <div class="fig-panel" id="S4.F2.sf2">
+      <img src="sdr_mos.png" alt="MOS vs SDR">
+      <div class="fig-subcap">(b) MOS vs SDR</div>
+    </div>
+    <div class="fig-panel" id="S4.F2.sf3">
+      <img src="polqa_mos_1.png" alt="MOS vs POLQA">
+      <div class="fig-subcap">(c) MOS vs POLQA</div>
+    </div>
+    <div class="fig-panel" id="S4.F2.sf4">
+      <img src="dnsmos_mos.png" alt="MOS vs DNSMOS">
+      <div class="fig-subcap">(d) MOS vs DNSMOS</div>
+    </div>
+  </div>
+  <figcaption><strong>図 2</strong>: 各客観指標と MOS の散布図。</figcaption>
+</figure>
+</section>
+
+<section id="S4.SS2.SSS2"><h4>4.2.2 DNSMOS の汎化性能</h4>
+<p id="S4.SS2.SSS2.p1.1">まず、教師モデル $\mathbf{M}_{0}$ と人間の評価値それぞれに与える重みを理解するため、$\mathbf{M}_{1}$ に対する $\alpha_{0}$ の影響を分析した。図 <a href="#S4.F3">3</a> は、性能が近接した 12 個のモデルを順位付けしたある P.808 実験回において、異なる $\alpha_{0}$ の値に対して算出した MOS と $\mathbf{M}_{1}$ の SRCC を示している。図 <a href="#S4.F3">3</a> より、$\alpha_{0}=0.8$ のときに SRCC が高くなることがわかる。</p>
+
+<figure id="S4.F3">
+  <img src="alpha_srcc.PNG" alt="異なる alpha_0 値に対する MOS と M_1 の SRCC">
+  <figcaption><strong>図 3</strong>: 異なる $\alpha_{0}$ の値に対する MOS と $\mathbf{M}_{1}$ の SRCC。</figcaption>
+</figure>
+
+<p id="S4.SS2.SSS2.p2.1">上記の雑音重畳クリップおよび処理済みクリップは訓練セットと類似した分布を持っていた。多段階の自己教師ありモデルを訓練することによる汎化能力を検証するため、18 種類の異なる雑音抑圧器で処理されたブラインドテストセットから成る ICASSP 2021 DNS Challenge 2 の最終提出結果 [<a href="#bib.bib20">20</a>] で評価を行った。このブラインドセットには、感情音声（emotional speech）、歌唱（singing）、英語発話、および少数の声調言語（tonal languages）を含む非英語発話が含まれている。一方、DNSMOS モデルの訓練データは主として英語であり、笑い声・泣き声・叫び声・怒りなどの感情的要素はほとんど、あるいは全く含まれていなかった。また、訓練セットには歌唱や英語以外の言語も含まれていなかった。表 <a href="#S4.T3">3</a> は、ブラインドセットの各カテゴリについて、各段階の DNSMOS モデルと P.808 MOS との間の SRCC を示している。第 1 段階のモデル $\mathbf{M}_{0}$ は英語以外のカテゴリにうまく汎化できないため SRCC がかなり低い。$\mathbf{M}_{1}$ は $\alpha_{0}=0.8$ において全体 SRCC を $0.65$ から $0.90$ へと大幅に改善した。表 <a href="#S4.T3">3</a> において、最適な $\alpha_{0}$ の値はカテゴリごとに異なっていた。また、$(\alpha_{0}, \alpha_{1}, \alpha_{2})$ のいくつかの設定について $\mathbf{M}_{2}$ の実験も行った。第 2 段階に $\mathbf{M}_{1}(0.2, 0.8, -)$ を用いた $\mathbf{M}_{2}(-, 0.5, 0.5)$ が全体で最良の結果の一つを与えた。その他の設定では $\mathbf{M}_{1}$ からの大きな改善は見られなかった。</p>
+
+<div id="S4.T3">
+<p class="tabcap"><strong>表 3</strong>: DNS Challenge 2 の結果における各カテゴリの DNSMOS モデルと MOS との SRCC</p>
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr>
+      <th class="center-col">$\mathbf{M}_{i}(\alpha_{0}, \alpha_{1}, \alpha_{2})$</th>
+      <th class="center-col">English</th>
+      <th class="center-col">Non-English</th>
+      <th class="center-col">Tonal</th>
+      <th class="center-col">Emotional</th>
+      <th class="center-col">Singing</th>
+      <th class="center-col">Overall</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td class="center-col">$\mathbf{M}_{0}(1, -, -)$</td>
+      <td class="center-col">0.78</td>
+      <td class="center-col">0.67</td>
+      <td class="center-col">0.51</td>
+      <td class="center-col">0.69</td>
+      <td class="center-col">0.36</td>
+      <td class="center-col">0.65</td>
+    </tr>
+    <tr>
+      <td class="center-col">$\mathbf{M}_{1}(0.8, 0.2, -)$</td>
+      <td class="center-col">0.81</td>
+      <td class="center-col">0.86</td>
+      <td class="center-col">0.81</td>
+      <td class="center-col">0.58</td>
+      <td class="center-col">0.61</td>
+      <td class="center-col"><strong>0.90</strong></td>
+    </tr>
+    <tr>
+      <td class="center-col">$\mathbf{M}_{1}(0.6, 0.4, -)$</td>
+      <td class="center-col">0.90</td>
+      <td class="center-col">0.85</td>
+      <td class="center-col">0.82</td>
+      <td class="center-col">0.72</td>
+      <td class="center-col">0.58</td>
+      <td class="center-col">0.88</td>
+    </tr>
+    <tr>
+      <td class="center-col">$\mathbf{M}_{1}(0.4, 0.6, -)$</td>
+      <td class="center-col"><strong>0.93</strong></td>
+      <td class="center-col"><strong>0.92</strong></td>
+      <td class="center-col"><strong>0.87</strong></td>
+      <td class="center-col">0.67</td>
+      <td class="center-col">0.57</td>
+      <td class="center-col">0.88</td>
+    </tr>
+    <tr>
+      <td class="center-col">$\mathbf{M}_{1}(0.2, 0.8, -)$</td>
+      <td class="center-col">0.90</td>
+      <td class="center-col">0.85</td>
+      <td class="center-col">0.82</td>
+      <td class="center-col">0.72</td>
+      <td class="center-col">0.58</td>
+      <td class="center-col">0.88</td>
+    </tr>
+    <tr>
+      <td class="center-col">$\mathbf{M}_{2}(-, 0.5, 0.5)$</td>
+      <td class="center-col">0.90</td>
+      <td class="center-col">0.86</td>
+      <td class="center-col">0.81</td>
+      <td class="center-col">0.75</td>
+      <td class="center-col">0.54</td>
+      <td class="center-col"><strong>0.90</strong></td>
+    </tr>
+    <tr>
+      <td class="center-col">$\mathbf{M}_{2}(0.6, 0.2, 0.2)$</td>
+      <td class="center-col">0.91</td>
+      <td class="center-col">0.85</td>
+      <td class="center-col">0.82</td>
+      <td class="center-col"><strong>0.78</strong></td>
+      <td class="center-col"><strong>0.72</strong></td>
+      <td class="center-col">0.89</td>
+    </tr>
+    <tr>
+      <td class="center-col">$\mathbf{M}_{2}(0.8, 0.1, 0.1)$</td>
+      <td class="center-col">0.88</td>
+      <td class="center-col">0.85</td>
+      <td class="center-col">0.82</td>
+      <td class="center-col">0.68</td>
+      <td class="center-col">0.69</td>
+      <td class="center-col">0.88</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+</div>
+</section>
+</section>
+</section>
+
+<section id="S5"><h2>5 結論と今後の課題</h2>
+<p id="S5.p1.1">DNSMOS は、雑音抑圧器を極めて高い精度で順位付けするために設計された頑健な音声品質指標である。多段階の自己教師あり学習アプローチにより、精度が大幅に向上した。今後は、異なるデータセットに対して $\alpha_{i}$ の選択が $\mathbf{M}_{i}$ の精度にどのように影響するかについて理論的理解を深めたい。これにより、大規模な人間ラベル付きデータを必要とせずに、ネットワーク歪み、コーデックアーティファクト、残響といった他の劣化タイプに対しても DNSMOS を訓練できるようになる。</p>
+</section>
+
+<section id="bib"><h2>参考文献</h2>
+<ul class="references">
+<li id="bib.bib1">[1] Chandan KA Reddy, Ebrahim Beyrami, Jamie Pool, Ross Cutler, Sriram Srinivasan, and Johannes Gehrke, &ldquo;A scalable noisy speech dataset and online subjective test framework,&rdquo; <em>Proc. Interspeech 2019</em>, pp. 1816&ndash;1820, 2019.</li>
+<li id="bib.bib2">[2] A. W. Rix, J. G. Beerends, M. P. Hollier, and A. P. Hekstra, &ldquo;Perceptual evaluation of speech quality (PESQ) - a new method for speech quality assessment of telephone networks and codecs,&rdquo; in <em>2001 IEEE International Conference on Acoustics, Speech, and Signal Processing. Proceedings (Cat. No.01CH37221)</em>, 2001, vol. 2, pp. 749&ndash;752.</li>
+<li id="bib.bib3">[3] John Beerends, Christian Schmidmer, Jens Berger, Matthias Obermann, Raphael Ullmann, Joachim Pomy, and Michael Keyhl, &ldquo;Perceptual objective listening quality assessment (POLQA), the third generation ITU-T standard for end-to-end speech quality measurement part II - perceptual model,&rdquo; <em>AES: Journal of the Audio Engineering Society</em>, vol. 61, pp. 385&ndash;402, 06 2013.</li>
+<li id="bib.bib4">[4] &ldquo;ITU-T Recommendation P.800: Methods for subjective determination of transmission quality,&rdquo; Feb 1998.</li>
+<li id="bib.bib5">[5] &ldquo;ITU-T Recommendation P.563: Single-ended method for objective speech quality assessment in narrowband telephony applications,&rdquo; 2004.</li>
+<li id="bib.bib6">[6] Xuan Dong and Donald S Williamson, &ldquo;An attention enhanced multi-task model for objective speech assessment in real-world environments,&rdquo; in <em>ICASSP 2020 - 2020 IEEE International Conference on Acoustics, Speech and Signal Processing (ICASSP)</em>, IEEE, 2020, pp. 911&ndash;915.</li>
+<li id="bib.bib7">[7] Hannes Gamper, Chandan KA Reddy, Ross Cutler, Ivan J Tashev, and Johannes Gehrke, &ldquo;Intrusive and non-intrusive perceptual speech quality assessment using a convolutional neural network,&rdquo; in <em>2019 IEEE Workshop on Applications of Signal Processing to Audio and Acoustics (WASPAA)</em>, IEEE, 2019, pp. 85&ndash;89.</li>
+<li id="bib.bib8">[8] A. R. Avila, H. Gamper, C. Reddy, R. Cutler, I. Tashev, and J. Gehrke, &ldquo;Non-intrusive speech quality assessment using neural networks,&rdquo; in <em>ICASSP 2019 - 2019 IEEE International Conference on Acoustics, Speech and Signal Processing (ICASSP)</em>, 2019, pp. 631&ndash;635.</li>
+<li id="bib.bib9">[9] Pranay Manocha, Adam Finkelstein, Zeyu Jin, Nicholas J Bryan, Richard Zhang, and Gautham J Mysore, &ldquo;A differentiable perceptual audio metric learned from just noticeable differences,&rdquo; <em>arXiv preprint arXiv:2001.04460</em>, 2020.</li>
+<li id="bib.bib10">[10] Babak Naderi and Ross Cutler, &ldquo;An open source implementation of ITU-T Recommendation P.808 with validation,&rdquo; 2020.</li>
+<li id="bib.bib11">[11] Chandan KA Reddy, Vishak Gopal, Ross Cutler, Ebrahim Beyrami, Roger Cheng, Harishchandra Dubey, Sergiy Matusevych, Robert Aichner, Ashkan Aazami, Sebastian Braun, et al., &ldquo;The Interspeech 2020 Deep Noise Suppression Challenge: Datasets, subjective testing framework, and challenge results,&rdquo; <em>arXiv preprint arXiv:2005.13981</em>, 2020.</li>
+<li id="bib.bib12">[12] ITU-T Rec, &ldquo;P.1401, methods, metrics and procedures for statistical evaluation, qualification and comparison of objective quality prediction models,&rdquo; <em>International Telecommunication Union, Geneva, Switzerland</em>, 2012.</li>
+<li id="bib.bib13">[13] German I Parisi, Ronald Kemker, Jose L Part, Christopher Kanan, and Stefan Wermter, &ldquo;Continual lifelong learning with neural networks: A review,&rdquo; <em>Neural Networks</em>, vol. 113, pp. 54&ndash;71, 2019.</li>
+<li id="bib.bib14">[14] Chandan KA Reddy, Ross Cutler, and Johannes Gehrke, &ldquo;Supervised classifiers for audio impairments with noisy labels,&rdquo; <em>Proc. Interspeech 2019</em>, pp. 2573&ndash;2577, 2019.</li>
+<li id="bib.bib15">[15] David Rolnick, Andreas Veit, Serge J. Belongie, and Nir Shavit, &ldquo;Deep learning is robust to massive label noise,&rdquo; <em>ArXiv</em>, vol. abs/1705.10694, 2017.</li>
+<li id="bib.bib16">[16] Anurag Kumar and Vamsi Krishna Ithapu, &ldquo;A sequential self teaching approach for improving generalization in sound event recognition.&rdquo;</li>
+<li id="bib.bib17">[17] Alexandre Defossez, Gabriel Synnaeve, and Yossi Adi, &ldquo;Real time speech enhancement in the waveform domain,&rdquo; 2020.</li>
+<li id="bib.bib18">[18] Kou Tanaka, Hirokazu Kameoka, Takuhiro Kaneko, and Nobukatsu Hojo, &ldquo;WaveCycleGAN2: Time-domain neural post-filter for speech waveform generation,&rdquo; <em>arXiv preprint arXiv:1904.02892</em>, 2019.</li>
+<li id="bib.bib19">[19] Y. Hoshen, R. J. Weiss, and K. W. Wilson, &ldquo;Speech acoustic modeling from raw multichannel waveforms,&rdquo; in <em>2015 IEEE International Conference on Acoustics, Speech and Signal Processing (ICASSP)</em>, 2015, pp. 4624&ndash;4628.</li>
+<li id="bib.bib20">[20] Chandan K A Reddy, Harishchandra Dubey, Vishak Gopal, Ross Cutler, Sebastian Braun, Hannes Gamper, Robert Aichner, and Sriram Srinivasan, &ldquo;ICASSP 2021 Deep Noise Suppression Challenge,&rdquo; <em>arXiv preprint arXiv:2009.06122</em>, 2020.</li>
+</ul>
+</section>
+
+  </article>
+</div>
+</body>
+</html>

@@ -1,0 +1,877 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>UTMOS: VoiceMOS Challenge 2022 に向けた東京大学猿渡研究室のシステム</title>
+<script>
+window.MathJax = {
+  tex: {
+    inlineMath: [['$', '$'], ['\\(', '\\)']],
+    displayMath: [['$$', '$$'], ['\\[', '\\]']],
+    processEscapes: true
+  },
+  svg: { fontCache: 'global' }
+};
+</script>
+<script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js" id="MathJax-script" async></script>
+<link rel="stylesheet" href="../paper.css">
+<script src="../paper.js" defer></script>
+<style>
+.svg-diagram {
+  width: 100%;
+  max-width: 720px;
+  height: auto;
+  display: block;
+  margin: 6px auto;
+  color: var(--fg);
+  font-family: var(--sans);
+}
+.subtable-title {
+  text-align: center;
+  font-size: 0.9rem;
+  font-weight: 700;
+  margin: 14px 0 6px;
+  color: var(--fg);
+}
+.table-wrap {
+  overflow-x: auto;
+  margin: 6px 0;
+}
+.num-col {
+  text-align: right !important;
+  font-variant-numeric: tabular-nums;
+}
+.center-col {
+  text-align: center !important;
+  font-variant-numeric: tabular-nums;
+}
+.border-right {
+  border-right: 1.5px solid var(--rule);
+}
+.index-terms {
+  font-size: 0.9rem;
+  color: var(--muted);
+  margin: 10px 0 0;
+}
+.ack-box {
+  margin-top: 18px;
+  padding: 10px 14px;
+  border-left: 3px solid var(--rule);
+  background: var(--op);
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+.footnotes {
+  margin-top: 24px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+  font-size: 0.86rem;
+  color: var(--muted);
+}
+.footnotes ol {
+  margin: 6px 0 0;
+  padding-left: 20px;
+}
+.footnotes li {
+  margin: 4px 0;
+  word-break: break-all;
+}
+</style>
+</head>
+<body data-paper="utmos">
+<div class="layout">
+  <aside class="toc-aside" aria-label="目次"></aside>
+  <article class="paper-article">
+<header class="paper-header">
+<h1>UTMOS: VoiceMOS Challenge 2022 に向けた東京大学猿渡研究室のシステム</h1>
+<p class="paper-en-title">UTMOS: UTokyo-SaruLab System for VoiceMOS Challenge 2022</p>
+<p class="authors">Takaaki Saeki<sup>*</sup>, Detai Xin<sup>*</sup>, Wataru Nakata<sup>*</sup>, Tomoki Koriyama, Shinnosuke Takamichi, Hiroshi Saruwatari（東京大学／<sup>*</sup>均等貢献）</p>
+</header>
+
+<details class="toc-mobile"></details>
+
+<div class="abstract-box"><h2>概要</h2>
+<p id="abstract1.1">本稿では、VoiceMOS Challenge 2022 に提出した東京大学猿渡研究室（UTokyo-SaruLab）の平均オピニオン評点（mean opinion score: MOS）予測システムを報告する。本チャレンジは、過去の Blizzard Challenge および Voice Conversion Challenge から収集された音声サンプルの MOS 値を予測するものであり、ドメイン内予測を行うメイントラックと、異なる聴取実験から得られた少量のラベル付きデータを用いるドメイン外（out-of-domain: OOD）トラックの 2 つのトラックから構成される。提案システムは、強学習器（strong learner）と弱学習器（weak learner）のアンサンブル学習に基づく。強学習器は、従来の自己教師あり学習（self-supervised learning: SSL）モデルのファインチューニング手法に複数の改良を加えたものであり、弱学習器は SSL 特徴量から基本的な機械学習手法によってスコアを予測する。本チャレンジにおいて、提案システムはメイントラックと OOD トラックの双方で複数の評価指標において最高スコアを獲得した。さらに、提案手法の有効性を検証するためのアブレーション実験を実施した。</p>
+<p class="index-terms"><strong>キーワード</strong>: VoiceMOS Challenge 2022, 平均オピニオン評点予測（MOS 予測）, 自己教師あり学習（SSL）, アンサンブル学習</p>
+</div>
+
+<section id="S1"><h2>1 はじめに</h2>
+<p id="S1.p1.1">音声合成の分野において主観評価はゴールドスタンダードであり続けているが [<a href="#bib.bib1">1</a>]、時間および金銭的コストの高さから、性能を自動的に判定する評価指標の開発が求められている。この目的のためにニューラルネットワークに基づく手法が数多く提案されているものの [<a href="#bib.bib2">2</a>, <a href="#bib.bib3">3</a>, <a href="#bib.bib4">4</a>]、汎用的な予測モデルの構築など依然として多くの課題が残されている。</p>
+<p id="S1.p2.1">今年開始された VoiceMOS Challenge [<a href="#bib.bib5">5</a>] は、共通のデータベースとベースラインシステムを提供している。データベースには、合成音声サンプルと、人間の評価者によって付与された 5 段階評価の平均オピニオン評点（MOS）が含まれる。参加者は予測システムを構築し、テストデータに対するシステムの予測 MOS を提出する。チャレンジにはメイントラックとドメイン外（OOD）トラックの 2 つのトラックが設けられており、システム性能は複数の指標を用いて評価される。</p>
+<p id="S1.p3.1">本稿では、VoiceMOS Challenge 2022 に提出した我々の MOS 予測システム UTMOS（発音は “u–t–mos”）を紹介する。提案システムは強学習器と弱学習器のアンサンブル学習に基づく。強学習器は自己教師あり学習（SSL）モデルのファインチューニングによって得られ、弱学習器はニューラルネットワークを用いない機械学習手法によって SSL 特徴量からスコアを予測する。強学習器には、対照学習、聴取者依存性、音素エンコーディングなどの複数の改良機能を組み込んでいる。また、VoiceMOS Challenge 2022 の結果およびアブレーション実験の結果も報告する。我々の実装は公開されている<sup><a href="#fn1" id="fnref1">1</a></sup>。本稿の主な貢献は以下の 3 点である。</p>
+<ul id="S1.I1">
+<li id="S1.I1.i1">VoiceMOS Challenge 2022 のメイントラックおよび OOD トラックの双方において、複数の評価指標で最高スコアを達成した MOS 予測システムを記述する。</li>
+<li id="S1.I1.i2">対照学習や音素エンコーディングなどを含む、MOS 予測のための新たな提案手法を提示する。</li>
+<li id="S1.I1.i3">聴取者依存学習の有効性、および強学習器の数を増やすことによるスタッキングの有効性を示すアブレーション実験の結果を報告する。</li>
+</ul>
+</section>
+
+<section id="S2"><h2>2 VoiceMOS Challenge 2022</h2>
+<p id="S2.p1.1">VoiceMOS Challenge 2022 で使用されたデータは、主に過去の Blizzard Challenge および Voice Conversion Challenge の合成音声サンプルである。VoiceMOS Challenge はメイントラックと OOD トラックの 2 つに分かれている。両トラックのデータセット統計量を表 <a href="#S2.T1">1</a> に示す。</p>
+<p id="S2.p2.1"><strong>メイントラック（Main track）.</strong> メイントラックでは BVCC データセット [<a href="#bib.bib6">6</a>] を使用する。このデータセットは、過去の Blizzard Challenge、Voice Conversion Challenge、および ESPnet-TTS [<a href="#bib.bib7">7</a>] の公開サンプルに由来する 187 種類の異なるシステムの音声に対して大規模な聴取実験を実施して得られたデータを含んでいる。メイントラックのデータセットは英語の合成音声サンプルから構成される。テストセットには、同一の聴取実験で得られたものの、未知のシステム・話者・聴取者によるサンプルが含まれる。</p>
+<p id="S2.p3.1"><strong>OOD トラック（OOD track）.</strong> OOD トラックでは、メイントラックとは異なる聴取実験によって収集された中国語の合成音声データセットを使用する。このデータセットは、少量のラベル付きデータと大量の音声のみのラベルなしデータから構成される。</p>
+<p id="S2.p4.1">メイントラックおよび OOD トラックのいずれにおいても、予測性能は 4 つの指標、すなわち平均二乗誤差（MSE）、線形相関係数（LCC）、スピアマン順位相関係数（SRCC）、およびケンドール順位相関係数（KTAU）を用いて評価された。参加者はテストセット内の各発話に対する予測スコアを提出し、4 つの指標それぞれについて発話レベル（utterance-level）およびシステムレベル（system-level）の値が算出された。</p>
+
+<figure id="S2.T1">
+<figcaption><strong>表 1</strong>: VoiceMOS Challenge 2022 で使用されたデータセット。「closed/open」は音声合成に用いられたシステムが学習データに含まれているか／含まれていないかを示し、「labeled/unlabeled」は対応する MOS スコアが含まれているか／含まれていないかを示す。</figcaption>
+<div class="table-wrap">
+<table>
+<thead>
+<tr>
+<th class="border-right" rowspan="2">項目</th>
+<th class="center-col border-right" colspan="3">Main</th>
+<th class="center-col" colspan="3">OOD</th>
+</tr>
+<tr>
+<th class="center-col">Train</th>
+<th class="center-col">Dev</th>
+<th class="center-col border-right">Test</th>
+<th class="center-col">Train</th>
+<th class="center-col">Dev</th>
+<th class="center-col">Test</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<th class="border-right">評価数（Evaluations）</th>
+<td class="center-col">39,792</td>
+<td class="center-col">8,258</td>
+<td class="center-col border-right">8,528</td>
+<td class="center-col">1,848</td>
+<td class="center-col">1,819</td>
+<td class="center-col">7,680</td>
+</tr>
+<tr>
+<th class="border-right">音声クリップ数（Audio clips）</th>
+<td class="center-col">4,974</td>
+<td class="center-col">1,066 (open)</td>
+<td class="center-col border-right">1,066 (open)</td>
+<td class="center-col">136 (labeled) + 540 (unlabeled)</td>
+<td class="center-col">136 (open)</td>
+<td class="center-col">540 (open)</td>
+</tr>
+<tr>
+<th class="border-right">システムあたり音声クリップ数</th>
+<td class="center-col">12–36 (avg: 29.4)</td>
+<td class="center-col">1–37 (avg: 5.9)</td>
+<td class="center-col border-right">1–38 (avg: 5.7)</td>
+<td class="center-col">4–10 (avg: 6.5)</td>
+<td class="center-col">4–46 (avg: 2.5)</td>
+<td class="center-col">6–52 (avg: 20.8)</td>
+</tr>
+<tr>
+<th class="border-right">システム数（Systems）</th>
+<td class="center-col">175</td>
+<td class="center-col">175 (closed) + 6 (open)</td>
+<td class="center-col border-right">175 (closed) + 12 (open)</td>
+<td class="center-col">21</td>
+<td class="center-col">21 (closed) + 3 (open)</td>
+<td class="center-col">21 (closed) + 5 (open)</td>
+</tr>
+<tr>
+<th class="border-right">聴取者数（Listeners）</th>
+<td class="center-col">288</td>
+<td class="center-col">288 (closed) + 8 (open)</td>
+<td class="center-col border-right">288 (closed) + 16 (open)</td>
+<td class="center-col">285</td>
+<td class="center-col">285 (closed) + 43 (open)</td>
+<td class="center-col">285 (closed) + 76 (open)</td>
+</tr>
+</tbody>
+</table>
+</div>
+</figure>
+</section>
+
+<section id="S3"><h2>3 UTMOS</h2>
+
+<figure id="S3.F1">
+<svg class="svg-diagram" viewBox="0 0 720 270" role="img" aria-label="提案する強学習器のアーキテクチャ">
+  <defs>
+    <marker id="arr1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="currentColor"/>
+    </marker>
+  </defs>
+  <!-- Branch 1: Speech Waveform -> Pretrained SSL -->
+  <rect x="12" y="18" width="126" height="38" rx="6" fill="var(--op)" stroke="var(--rule)" stroke-width="1.3"/>
+  <text x="75" y="34" text-anchor="middle" fill="currentColor" font-size="11" font-weight="600">生音声波形</text>
+  <text x="75" y="48" text-anchor="middle" fill="var(--muted)" font-size="9.5">(データ拡張適用)</text>
+  <line x1="138" y1="37" x2="174" y2="37" stroke="currentColor" stroke-width="1.2" marker-end="url(#arr1)"/>
+  <rect x="176" y="18" width="144" height="38" rx="6" fill="var(--svg-blue-bg)" stroke="var(--svg-blue)" stroke-width="1.3"/>
+  <text x="248" y="34" text-anchor="middle" fill="currentColor" font-size="11" font-weight="600">事前学習済み SSL</text>
+  <text x="248" y="48" text-anchor="middle" fill="var(--muted)" font-size="9.5">wav2vec 2.0 (フレーム特徴)</text>
+
+  <!-- Branch 2: Phoneme / Ref Seq -> Phoneme Encoder -->
+  <rect x="12" y="80" width="126" height="44" rx="6" fill="var(--op)" stroke="var(--rule)" stroke-width="1.3"/>
+  <text x="75" y="98" text-anchor="middle" fill="currentColor" font-size="10.5" font-weight="600">音素系列 / 参照系列</text>
+  <text x="75" y="113" text-anchor="middle" fill="var(--muted)" font-size="9">(ASR + DBSCAN)</text>
+  <line x1="138" y1="102" x2="174" y2="102" stroke="currentColor" stroke-width="1.2" marker-end="url(#arr1)"/>
+  <rect x="176" y="80" width="144" height="44" rx="6" fill="var(--svg-purple-bg)" stroke="var(--svg-purple)" stroke-width="1.3"/>
+  <text x="248" y="98" text-anchor="middle" fill="currentColor" font-size="11" font-weight="600">音素エンコーダ</text>
+  <text x="248" y="113" text-anchor="middle" fill="var(--muted)" font-size="9">3層 BLSTM → フレーム複製</text>
+
+  <!-- Branch 3: Domain ID -> Embedding -->
+  <rect x="12" y="148" width="126" height="34" rx="6" fill="var(--op)" stroke="var(--rule)" stroke-width="1.3"/>
+  <text x="75" y="169" text-anchor="middle" fill="currentColor" font-size="11" font-weight="600">ドメイン ID</text>
+  <line x1="138" y1="165" x2="174" y2="165" stroke="currentColor" stroke-width="1.2" marker-end="url(#arr1)"/>
+  <rect x="176" y="148" width="144" height="34" rx="6" fill="var(--svg-teal-bg)" stroke="var(--svg-teal)" stroke-width="1.3"/>
+  <text x="248" y="169" text-anchor="middle" fill="currentColor" font-size="10.5" font-weight="600">ドメイン埋め込み (128次元)</text>
+
+  <!-- Branch 4: Listener ID -> Embedding -->
+  <rect x="12" y="204" width="126" height="40" rx="6" fill="var(--op)" stroke="var(--rule)" stroke-width="1.3"/>
+  <text x="75" y="221" text-anchor="middle" fill="currentColor" font-size="11" font-weight="600">聴取者 ID</text>
+  <text x="75" y="235" text-anchor="middle" fill="var(--muted)" font-size="9">(推論時は平均聴取者)</text>
+  <line x1="138" y1="224" x2="174" y2="224" stroke="currentColor" stroke-width="1.2" marker-end="url(#arr1)"/>
+  <rect x="176" y="204" width="144" height="40" rx="6" fill="var(--svg-teal-bg)" stroke="var(--svg-teal)" stroke-width="1.3"/>
+  <text x="248" y="221" text-anchor="middle" fill="currentColor" font-size="10.5" font-weight="600">聴取者埋め込み (128次元)</text>
+  <text x="248" y="235" text-anchor="middle" fill="var(--muted)" font-size="9">フレーム方向に結合</text>
+
+  <!-- Concatenation -->
+  <path d="M 320 37 L 352 37 L 352 132 L 368 132" fill="none" stroke="currentColor" stroke-width="1.2" marker-end="url(#arr1)"/>
+  <path d="M 320 102 L 352 102" fill="none" stroke="currentColor" stroke-width="1.2"/>
+  <path d="M 320 165 L 352 165" fill="none" stroke="currentColor" stroke-width="1.2"/>
+  <path d="M 320 224 L 352 224 L 352 132" fill="none" stroke="currentColor" stroke-width="1.2"/>
+
+  <rect x="370" y="106" width="52" height="52" rx="6" fill="var(--op)" stroke="var(--rule)" stroke-width="1.3"/>
+  <text x="396" y="136" text-anchor="middle" fill="currentColor" font-size="11" font-weight="700">結合</text>
+
+  <line x1="422" y1="132" x2="448" y2="132" stroke="currentColor" stroke-width="1.2" marker-end="url(#arr1)"/>
+
+  <!-- BLSTM + Linear -->
+  <rect x="450" y="102" width="104" height="60" rx="6" fill="var(--svg-green-bg)" stroke="var(--svg-green)" stroke-width="1.3"/>
+  <text x="502" y="124" text-anchor="middle" fill="currentColor" font-size="11" font-weight="600">BLSTM</text>
+  <text x="502" y="139" text-anchor="middle" fill="currentColor" font-size="11" font-weight="600">+ 線形層</text>
+  <text x="502" y="153" text-anchor="middle" fill="var(--muted)" font-size="9">フレームスコア出力</text>
+
+  <!-- Split to Training & Inference -->
+  <path d="M 554 118 L 580 118 L 580 76 L 596 76" fill="none" stroke="currentColor" stroke-width="1.2" marker-end="url(#arr1)"/>
+  <path d="M 554 146 L 580 146 L 580 186 L 596 186" fill="none" stroke="currentColor" stroke-width="1.2" marker-end="url(#arr1)"/>
+
+  <!-- Training Loss -->
+  <rect x="598" y="48" width="110" height="56" rx="6" fill="var(--svg-orange-bg)" stroke="var(--svg-orange)" stroke-width="1.3"/>
+  <text x="653" y="67" text-anchor="middle" fill="currentColor" font-size="10.5" font-weight="700">学習時</text>
+  <text x="653" y="82" text-anchor="middle" fill="var(--muted)" font-size="9.5">フレーム損失</text>
+  <text x="653" y="96" text-anchor="middle" fill="var(--muted)" font-size="9">Clipped MSE + 対照損失</text>
+
+  <!-- Inference Avg -->
+  <rect x="598" y="158" width="110" height="56" rx="6" fill="var(--op)" stroke="var(--rule)" stroke-width="1.3"/>
+  <text x="653" y="177" text-anchor="middle" fill="currentColor" font-size="10.5" font-weight="700">推論時</text>
+  <text x="653" y="192" text-anchor="middle" fill="var(--muted)" font-size="9.5">フレーム平均</text>
+  <text x="653" y="206" text-anchor="middle" fill="currentColor" font-size="10" font-weight="600">→ 予測 MOS</text>
+</svg>
+<figcaption><strong>図 1</strong>: 提案する強学習器のアーキテクチャ（本文 3.1 節の記述に基づく構成図）。</figcaption>
+</figure>
+
+<p id="S3.p1.1">提案手法 UTMOS は、<em>強学習器（strong learner）</em>と<em>弱学習器（weak learner）</em>から成る複数モデルのアンサンブル学習を活用する。強学習器は、音声波形を直接入力として受け取る SSL ベースのニューラルネットワークモデルである。弱学習器は、発話レベルの SSL 特徴量を入力とするリッジ回帰モデルやサポートベクターマシンなどの基本的な機械学習モデルである。</p>
+
+<section id="S3.SS1"><h3>3.1 ファインチューニング済み SSL モデル</h3>
+
+<section id="S3.SS1.SSS1"><h4>3.1.1 基本アーキテクチャ</h4>
+<p id="S3.SS1.SSS1.p1.1">図 <a href="#S3.F1">1</a> に強学習器のアーキテクチャを示す。先行研究 [<a href="#bib.bib8">8</a>] と同様に、入力音声から特徴量を抽出するために事前学習済み SSL モデルを用いた。まず、発話の生波形を SSL モデルに入力し、フレームレベルの特徴量を得る。先行研究 [<a href="#bib.bib8">8</a>] とは異なり、提案モデルではフレームレベルの出力特徴量を平均せず、双方向長短期記憶（bidirectional long short-term memory: BLSTM）層および線形層に通してフレームレベルのスコアを計算する。学習時には、目標スコアをフレーム数分に拡張し、フレームレベルの損失関数を定義する。フレームレベルの損失を用いることで、平均特徴量を用いる従来手法よりも高い性能が得られることを確認した。推論時には、フレームレベルのスコアを平均することによって発話のスコアを予測する。このモデルを基盤として、3.1.2 節から 3.1.5 節で述べる複数の機能を強学習器に導入した。</p>
+</section>
+
+<section id="S3.SS1.SSS2"><h4>3.1.2 対照損失</h4>
+<p id="S3.SS1.SSS2.p1.1">対照学習（contrastive learning）は、データ間の内在的な類似関係から学習することでラベルなしデータを活用できる自己教師あり機械学習手法である。対照学習は音声品質評価の分野でも広く用いられており、大規模なラベルなし音声データから音声表現が学習されている [<a href="#bib.bib9">9</a>, <a href="#bib.bib10">10</a>, <a href="#bib.bib11">11</a>]。発話 $x_{1}$ と $x_{2}$ のスコア $s_{1}$ と $s_{2}$ が与えられたとき、スコアの差 $d_{x_{1},x_{2}}=s_{1}-s_{2}$ は、2 つの発話間の音声品質の差とみなすことができる。2 つの発話に対する予測スコアをそれぞれ $\widehat{s}_{1}$ および $\widehat{s}_{2}$ とすると、予測された差 $\widehat{d}_{x_{1},x_{2}}=\widehat{s}_{1}-\widehat{s}_{2}$ が $d_{x_{1},x_{2}}$ に近づくことを仮定するのは自然である。そこで、次式で定義される対照損失（contrastive loss）を考える：$\mathcal{L}^{\mathrm{con}}_{x_{1},x_{2}}=\max(0,|d_{x_{1},x_{2}}-\widehat{d}_{x_{1},x_{2}}|-\alpha)$。ここで $\alpha$ は 0 より大きいハイパーパラメータである。サポートベクターマシンのマージンと同様に小さな誤差をモデルが無視する働きを持つため、$\alpha$ をマージンと呼ぶ。この損失関数の利点の 1 つは、$d_{x_{1},x_{2}}$ と $\widehat{d}_{x_{1},x_{2}}$ の符号が逆になった場合、例えば $x_{1}$ の方が $x_{2}$ より高品質であるにもかかわらず、モデルが $x_{1}$ の方が $x_{2}$ より低品質であると予測した場合にペナルティを課す点にある。これにより、本対照損失はチャレンジで用いられる SRCC のような順位精度に基づく指標を改善するのに適している。</p>
+<p id="S3.SS1.SSS2.p2.1">実際には、ミニバッチ内のすべての可能なペアについて対照損失を計算する：$\mathcal{L}^{\mathrm{con}}=\sum_{i\neq j}\mathcal{L}^{\mathrm{con}}_{x_{i},x_{j}}$。<a href="#S4.SS3">4.3 節</a>で議論するように、MSE や L1 のような通常の損失関数を用いず、提案する対照損失のみを用いてモデルを学習した場合でも、ベースラインモデルを上回る性能を達成できる点は注目に値する。</p>
+<p id="S3.SS1.SSS2.p3.1">対照損失に加えて、予測スコアと正解スコアの間の回帰損失としてクリップ付き MSE 損失（clipped MSE loss）[<a href="#bib.bib4">4</a>] を用いる：$\mathcal{L}^{\mathrm{reg}}(y,\hat{y})=\mathbf{1}(|y-\hat{y}|>\tau)(y-\hat{y})^{2}$。最終的な損失関数は次式で定義される。</p>
+<div class="eq" id="S3.E1">
+$$\mathcal{L}=\beta\mathcal{L}^{\mathrm{reg}}+\gamma\mathcal{L}^{\mathrm{con}} \tag{1}$$
+</div>
+<p id="S3.SS1.SSS2.p3.2">ここで、$\beta$ および $\gamma$ はハイパーパラメータである。</p>
+</section>
+
+<section id="S3.SS1.SSS3"><h4>3.1.3 データドメインおよび聴取者依存学習</h4>
+<p id="S3.SS1.SSS3.p1.1">SSL モデルに基づく従来の MOS 予測モデル [<a href="#bib.bib8">8</a>] は、発話レベルの MOS を目的変数として学習する。先行研究 [<a href="#bib.bib4">4</a>, <a href="#bib.bib12">12</a>] では、単に発話レベルの MOS を予測するのではなく聴取者依存（listener-dependent）の予測を行うことで予測精度が向上することが示されている。これは、評価スコアの分布が聴取者ごとに異なるためである。</p>
+<p id="S3.SS1.SSS3.p2.1">そこで、我々も SSL ベースの MOS 予測器に聴取者依存機能を導入した。図 <a href="#S3.F1">1</a> に示すように、聴取者埋め込み（listener embedding）を SSL モデルによって抽出された特徴量に結合し、聴取者依存スコアを予測する。学習時には、先行研究 [<a href="#bib.bib12">12</a>] と同様に、全聴取者のスコアの平均値を目標スコアとする「平均聴取者（mean listener）」も含める。推論時には聴取者情報が未知であるため、平均聴取者埋め込みをモデルに与えて発話レベルの MOS を予測する。</p>
+<p id="S3.SS1.SSS3.p3.1">さらに、特定の聴取実験内における聴取者ごとのバイアスだけでなく、各聴取実験自体のバイアスも考慮する必要がある。例えば、メイントラックと OOD トラックのデータセットでは異なる聴取実験が実施されている。複数ドメインのデータを学習に含めるため、図 <a href="#S3.F1">1</a> に示すように聴取者 ID とドメイン ID の双方を使用する。例えば、<a href="#S3.SS2">3.2 節</a>で述べるメイン・OOD・外部データセットのすべてを用いてモデルを学習する際、それぞれのデータセットに異なるドメイン ID を割り当てる。また、平均聴取者のスコアを得る際には各ドメイン内の平均スコアを使用する。</p>
+</section>
+
+<section id="S3.SS1.SSS4"><h4>3.1.4 音素エンコーディング</h4>
+<p id="S3.SS1.SSS4.p1.1">予備実験において、自動音声認識（ASR）モデルで推定された言語内容のクラスタリング結果と MOS 評価値の間に強い相関があることを観察した。この知見に基づき、予測精度をさらに向上させるため、ASR 結果を強学習器の補助入力として使用する。多言語の合成音声サンプルに適用できるよう、書記素や文字列ではなく音素系列（phoneme sequence）を入力として用いる。</p>
+<p id="S3.SS1.SSS4.p2.1">さらに直感的には、合成音声の生成に用いられた参照テキストと ASR で推定されたテキストの差が大きいほど、明瞭度が低く MOS 評価値も低くなると予想される。参加者には合成音声の生成に実際に用いられたテキストが提供されていないため、各発話の参照テキストを推定する目的で、正規化レーベンシュタイン距離に基づく DBSCAN アルゴリズム [<a href="#bib.bib13">13</a>] を用いて ASR 結果をクラスタリングし、各クラスタに対応する中央値テキスト（median text）を抽出した。この中央値テキストを参照系列（reference sequence）と呼ぶ。図 <a href="#S3.F1">1</a> に示すように、音素系列および参照系列は BLSTM 層から成る音素エンコーダに入力され、初期隠れ状態と最終隠れ状態が結合される。最後に、これをフレーム数分複製し、SSL モデルの出力に結合する。</p>
+</section>
+
+<section id="S3.SS1.SSS5"><h4>3.1.5 データ拡張</h4>
+<p id="S3.SS1.SSS5.p1.1">深層ニューラルネットワークは、学習データが限られている場合に過学習（overfitting）を起こしやすい。本チャレンジのデータ規模、とりわけ OOD トラックの規模が小さいことを踏まえると、過学習が発生する可能性が高い。そこで、この問題を緩和するためにデータ拡張（data augmentation）を利用する。MOS を維持しつつ発話を変化させることができる 2 つの拡張手法、すなわち話速変更（speaking-rate-changing）とピッチシフト（pitch-shifting）を検討する。話速変更は、係数 $f_{t}$ で音声を遅くまたは速くする。極端に大きいあるいは小さい $f_{t}$ は MOS に影響を与えるため、$f_{t}$ は $1$ に近い値に設定する。ピッチシフトは、元のピッチ $p$ を $p+f_{p}$ に上げ下げすることで発話の話者性を変化させる。学習時には、2 つのパラメータ（$f_{t}$ と $f_{p}$）をそれぞれ区間 $[1-F_{t},1+F_{t}]$ および $[-F_{p},F_{p}]$ からランダムに選択する。拡張後の波形の MOS が元の波形と知覚的にほとんど差がないように $F_{p}$ を調整した。すべてのデータ拡張手法の実装には WavAugment [<a href="#bib.bib14">14</a>] を使用した。</p>
+</section>
+</section>
+
+<section id="S3.SS2"><h3>3.2 外部データの収集</h3>
+<p id="S3.SS2.p1.1">OOD トラックでは、ラベル付き学習データのサイズ（136 発話）が頑健な MOS 予測モデルを学習するには不十分である。そこで、540 件のラベルなし発話を活用し、対応する MOS を外部データとして収集した。まず、最も高い MOS を持つシステム（BC2019-A）を選び、中国語母語話者による二重確認を行ったうえで、このシステムの全発話を自然音声とみなした。次に、全 540 件のラベルなし発話と 249 件のラベル付き発話に対して、標準的な 5 段階の MOS 評価実験を実施した。合計 32 名の中国語聴取者が本実験に参加し、各聴取者が 55 発話を評価したため、各発話あたり平均 2 件の評価が得られた。ラベル付きデータにおける正解スコアと収集スコアの間の発話レベル SRCC は $0.757$ であり、強い相関を示した。収集したスコアの分布は元の発話の分布と完全に同一ではないものの、いずれも中国語話者によって評価されているため、元のデータと合わせて外部データを利用することは妥当であると考えられる。<a href="#S4">4 節</a>で述べるように、外部データの利用により性能は大幅に向上した。</p>
+</section>
+
+<section id="S3.SS3"><h3>3.3 強学習器と弱学習器を用いたアンサンブル学習</h3>
+<p id="S3.SS3.p1.1">予測の頑健性を高めるため、複数モデルのアンサンブルを用いる。具体的には、図 <a href="#S3.F2">2</a> に示すスタッキング（stacking）手法 [<a href="#bib.bib15">15</a>, <a href="#bib.bib16">16</a>] をアンサンブル手法として採用する。ファインチューニング済み SSL モデルだけでなく、発話レベルの特徴量を用いた単純な回帰モデルも併用する。本稿では前者を「強学習器（strong learner）」、後者を「弱学習器（weak learner）」と呼ぶ。</p>
+<p id="S3.SS3.p2.1">弱学習器は特徴抽出と回帰手法の組み合わせから構成される。特徴抽出には、事前学習済み SSL モデルに基づく平均埋め込み（mean embedding）を用いることを提案する。具体的には、SSL-MOS [<a href="#bib.bib8">8</a>] の構造に着想を得て、入力発話の埋め込みを抽出し全フレームにわたって平均を計算する。この処理は発話レベルの特性を得るには粗すぎるかもしれないが、平均埋め込みだけでも MOS 予測に有効な情報が含まれていると仮定した。単純な回帰モデルとしては、線形回帰、決定木ベース手法、カーネル法などの基本的な手法を用いる。一般に、アンサンブル学習において予測性能を高めるにはモデルの多様性が重要である [<a href="#bib.bib17">17</a>]。そのため、特徴抽出に複数の事前学習済み SSL モデルを使用することでモデル数を増やした。さらに、OOD トラックでは異なるデータドメイン（すなわち言語や MOS 評価環境）を用いることで弱学習器の多様性を高めた。</p>
+<p id="S3.SS3.p3.1">スタッキング手法はステージ 0 からステージ 3 までで構成される。特徴抽出の後、強学習器および弱学習器を個別に学習し、交差検証（cross validation）を用いてスコアを予測する。次に、第 1 段階（ステージ 1）の予測スコアを用いてメタ学習器を学習する。最後に、第 2 段階（ステージ 2）のスコアを用いて第 3 段階（ステージ 3）のモデルを学習し、最終スコアを得る。</p>
+
+<figure id="S3.F2">
+<svg class="svg-diagram" viewBox="0 0 720 230" role="img" aria-label="強学習器と弱学習器を用いたスタッキングの流れ">
+  <defs>
+    <marker id="arr2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="currentColor"/>
+    </marker>
+  </defs>
+  <!-- Stage headers -->
+  <text x="86" y="18" text-anchor="middle" fill="var(--muted)" font-size="10.5" font-weight="700">Stage 0: 特徴抽出</text>
+  <text x="278" y="18" text-anchor="middle" fill="var(--muted)" font-size="10.5" font-weight="700">Stage 1: ベース学習器 (CV)</text>
+  <text x="480" y="18" text-anchor="middle" fill="var(--muted)" font-size="10.5" font-weight="700">Stage 2: メタ学習器</text>
+  <text x="646" y="18" text-anchor="middle" fill="var(--muted)" font-size="10.5" font-weight="700">Stage 3: 最終統合</text>
+
+  <!-- Stage 0 boxes -->
+  <rect x="14" y="40" width="144" height="58" rx="6" fill="var(--op)" stroke="var(--rule)" stroke-width="1.3"/>
+  <text x="86" y="62" text-anchor="middle" fill="currentColor" font-size="11" font-weight="600">音声波形 + 音素</text>
+  <text x="86" y="78" text-anchor="middle" fill="var(--muted)" font-size="9.5">ドメイン・聴取者 ID</text>
+
+  <rect x="14" y="128" width="144" height="72" rx="6" fill="var(--svg-blue-bg)" stroke="var(--svg-blue)" stroke-width="1.3"/>
+  <text x="86" y="150" text-anchor="middle" fill="currentColor" font-size="11" font-weight="600">事前学習済み SSL 群</text>
+  <text x="86" y="166" text-anchor="middle" fill="var(--muted)" font-size="9.5">wav2vec 2.0 / HuBERT</text>
+  <text x="86" y="180" text-anchor="middle" fill="var(--muted)" font-size="9.5">WavLM (平均埋め込み)</text>
+
+  <!-- Arrows Stage 0 -> Stage 1 -->
+  <line x1="158" y1="69" x2="196" y2="69" stroke="currentColor" stroke-width="1.2" marker-end="url(#arr2)"/>
+  <line x1="158" y1="164" x2="196" y2="164" stroke="currentColor" stroke-width="1.2" marker-end="url(#arr2)"/>
+
+  <!-- Stage 1 boxes -->
+  <rect x="198" y="34" width="160" height="70" rx="6" fill="var(--svg-green-bg)" stroke="var(--svg-green)" stroke-width="1.3"/>
+  <text x="278" y="55" text-anchor="middle" fill="currentColor" font-size="11" font-weight="700">強学習器 (Strong)</text>
+  <text x="278" y="71" text-anchor="middle" fill="var(--muted)" font-size="9.5">ファインチューニング済み SSL</text>
+  <text x="278" y="86" text-anchor="middle" fill="var(--muted)" font-size="9">Main: 最大17 / OOD: 最大6</text>
+
+  <rect x="198" y="124" width="160" height="80" rx="6" fill="var(--svg-purple-bg)" stroke="var(--svg-purple)" stroke-width="1.3"/>
+  <text x="278" y="145" text-anchor="middle" fill="currentColor" font-size="11" font-weight="700">弱学習器 (Weak)</text>
+  <text x="278" y="161" text-anchor="middle" fill="var(--muted)" font-size="9.5">Ridge / Linear SVR / RF</text>
+  <text x="278" y="175" text-anchor="middle" fill="var(--muted)" font-size="9.5">LightGBM / Kernel SVR / GPR</text>
+  <text x="278" y="191" text-anchor="middle" fill="var(--muted)" font-size="9">Main: 48 / OOD: 144</text>
+
+  <!-- Arrows Stage 1 -> Stage 2 -->
+  <path d="M 358 69 L 386 69 L 386 116 L 412 116" fill="none" stroke="currentColor" stroke-width="1.2" marker-end="url(#arr2)"/>
+  <path d="M 358 164 L 386 164 L 386 116" fill="none" stroke="currentColor" stroke-width="1.2"/>
+
+  <!-- Stage 2 box -->
+  <rect x="414" y="76" width="132" height="80" rx="6" fill="var(--svg-teal-bg)" stroke="var(--svg-teal)" stroke-width="1.3"/>
+  <text x="480" y="99" text-anchor="middle" fill="currentColor" font-size="11" font-weight="700">メタ学習器群</text>
+  <text x="480" y="116" text-anchor="middle" fill="var(--muted)" font-size="9.5">線形回帰・決定木系</text>
+  <text x="480" y="131" text-anchor="middle" fill="var(--muted)" font-size="9.5">カーネル法</text>
+  <text x="480" y="146" text-anchor="middle" fill="var(--muted)" font-size="9">(Stage 1 スコアを入力)</text>
+
+  <!-- Arrow Stage 2 -> Stage 3 -->
+  <line x1="546" y1="116" x2="582" y2="116" stroke="currentColor" stroke-width="1.2" marker-end="url(#arr2)"/>
+
+  <!-- Stage 3 box -->
+  <rect x="584" y="84" width="124" height="64" rx="6" fill="var(--svg-orange-bg)" stroke="var(--svg-orange)" stroke-width="1.3"/>
+  <text x="646" y="106" text-anchor="middle" fill="currentColor" font-size="11" font-weight="700">最終統合モデル</text>
+  <text x="646" y="122" text-anchor="middle" fill="var(--muted)" font-size="9.5">Stage 2 スコアを統合</text>
+  <text x="646" y="138" text-anchor="middle" fill="currentColor" font-size="10" font-weight="600">→ 最終予測 MOS</text>
+</svg>
+<figcaption><strong>図 2</strong>: 強学習器と弱学習器を用いたスタッキングの流れ（本文 3.3 節および 4.1 節の記述に基づく構成図）。</figcaption>
+</figure>
+</section>
+</section>
+
+<section id="S4"><h2>4 評価実験</h2>
+
+<section id="S4.SS1"><h3>4.1 実験条件</h3>
+<p id="S4.SS1.p1.1">強学習器については、メイントラック向けに 6 通り、OOD トラック向けに 6 通りの設定でモデルを学習した。主設定は提出システムに使用した強学習器である <strong>UTMOS strong</strong> である。これに加えて、3.1.2 節から 3.2 節で述べた各機能を除いたモデル、ならびにメイントラックでは MSE 損失を除いたモデル、OOD トラックでは外部データを除いたモデルを学習した。前処理として、すべての音声サンプルを 16 kHz にダウンサンプリングし、音量を正規化した。学習時、各 MOS 評価値は線形射影によって $[-1, 1]$ の範囲に正規化した。強学習器の SSL モデルには、LibriSpeech [<a href="#bib.bib19">19</a>] で事前学習された公開版の wav2vec 2.0 [<a href="#bib.bib18">18</a>] base モデル<sup><a href="#fn2" id="fnref2">2</a></sup>を用いた。音素エンコーダにおける音素書き起こしには、Xu ら [<a href="#bib.bib20">20</a>] が提案した ASR モデルを用いた。このモデルは、eSpeak<sup><a href="#fn3" id="fnref3">3</a></sup> により単語書き起こしから得られた音素アノテーションと CommonVoice [<a href="#bib.bib22">22</a>] の音声サンプルで XLSR-53 [<a href="#bib.bib21">21</a>] をファインチューニングしたものである。音素エンコーダには隠れ層サイズ 256 の 3 層 BLSTM を使用した。ドメイン埋め込みおよび聴取者埋め込みの次元数は 128 とした。メイントラックではメイントラックのデータセットのみを使用した。OOD トラックでは、「w/o external data」の条件を除き、OOD トラックのデータセットと独自に収集した外部データセットを学習に使用した。「w/o external data」では OOD トラックのデータセットのみを用いた。式 (<a href="#S3.E1">1</a>) で定義した損失関数のハイパーパラメータについては、「w/o contrastive loss」と「w/o MSE loss」を除き $\beta=1$、$\gamma=0.5$ と設定した。「w/o contrastive loss」と「w/o MSE loss」では、それぞれ $\beta=1, \gamma=0$ および $\beta=0, \gamma=1$ とした。$\alpha$ と $\tau$ については、「w/o listener ID」を除き $\alpha=0.5, \tau=0.25$ とし、「w/o listener ID」では $\alpha=0.1, \tau=0.1$ とした。データ拡張では、「w/o data augmentation」を除き $F_{t}=0.1$、$F_{p}=300$ セントと設定した。「w/o data augmentation」ではデータ拡張を行わなかった。最適化手法には Adam [<a href="#bib.bib23">23</a>]（$\beta_{1}=0.9, \beta_{2}=0.99$）を用い、線形ウォームアップと線形減衰による学習率スケジューリングを適用した。学習率ウォームアップは 4,000 ステップ、総学習ステップ数は 15,000 ステップとした。バッチサイズは 12 とし、2 ステップごとに勾配蓄積を行った。最良のモデルチェックポイントは、開発セット（development set）で算出されたシステムレベル SRCC が最も高いものを選択した。強学習器およびスタッキングのアブレーション実験では、乱数シードによってモデル性能が変動するため、学習を 5 回実施し各指標の平均スコアを算出した。</p>
+<p id="S4.SS1.p2.1">スタッキングおよび弱学習器の条件については、スタッキングに用いる強学習器を、Optuna [<a href="#bib.bib24">24</a>] によるハイパーパラメータ探索中の候補から開発セットのシステムレベル SRCC に基づいて選択した。メイントラックでは最大 17 個、OOD トラックでは最大 6 個の強学習器を使用した。弱学習器の事前学習済み SSL 特徴量には、モデルサイズ・データベース・学習手法が互いに異なる 4 種類の wav2vec 2.0 [<a href="#bib.bib18">18</a>]、2 種類の HuBERT [<a href="#bib.bib25">25</a>]、および 2 種類の WavLM [<a href="#bib.bib26">26</a>] モデルを使用した。弱学習器およびメタ学習器に用いた単純な回帰手法は、2 種類の線形回帰（リッジ回帰および線形サポートベクター回帰（SVR））、2 種類の決定木ベースモデル（ランダムフォレストおよび LightGBM [<a href="#bib.bib27">27</a>]）、および 2 種類のカーネル法（カーネル SVR およびガウス過程回帰）である。事前学習済み SSL モデルと単純な回帰手法を組み合わせることで、48 個の弱学習器を得た。</p>
+<p id="S4.SS1.p3.1">メイントラックにおける弱学習器およびメタ学習器の学習は、メイントラックのデータのみを用いて行った。OOD トラックでは、メイン・OOD・外部の 3 つのドメインそれぞれに対して弱学習器を学習し、第 2 段階で結果を統合した。したがって、OOD トラックの弱学習器数は 144 個である。OOD トラックのメタ学習器は OOD トラックのデータを用いて学習した。</p>
+</section>
+
+<section id="S4.SS2"><h3>4.2 VoiceMOS 2022 の結果</h3>
+<p id="S4.SS2.p1.1">両トラックにおいて、<a href="#S2">2 節</a>で述べた通り発話レベル（Utt.）およびシステムレベル（Sys.）の指標が算出された。メイントラックには 3 つのベースライン手法と 21 チームが参加した。OOD トラックには 3 つのベースライン手法と 15 チームのスコアが提出された。我々のチーム ID は「T17」である。</p>
+<p id="S4.SS2.p2.1">メイントラックにおける我々の主な結果は、$\text{Utt. MSE}=0.165\,(1)$、$\text{Utt. SRCC}=0.897\,(1)$、$\text{Sys. MSE}=0.090\,(1)$、$\text{Sys. SRCC}=0.936\,(3)$ であった（括弧内の数字は順位を表す）。OOD トラックにおける結果は、$\text{Utt. MSE}=0.162\,(1)$、$\text{Utt. SRCC}=0.893\,(2)$、$\text{Sys. MSE}=0.030\,(1)$、$\text{Sys. SRCC}=0.988\,(1)$ であった。</p>
+</section>
+
+<section id="S4.SS3"><h3>4.3 SSL ベースモデルに関するアブレーション実験</h3>
+<p id="S4.SS3.p1.1"><a href="#S3.SS1">3.1 節</a>で述べた各手法についてアブレーション実験を実施した。<a href="#S3.SS1">3.1 節</a>の全手法を用いた強学習器を「UTMOS strong」と表記する。本チャレンジのベースライン手法である SSL モデルのファインチューニング手法 [<a href="#bib.bib8">8</a>] を「SSL-MOS」と表記する。結果を表 <a href="#S4.T2">2</a> に示す。UTMOS strong と SSL-MOS を除く各設定の中で、最良の値を太字で、最悪の値を下線で示している（UTMOS strong を含めて比較した最良値も太字で示している）。</p>
+<p id="S4.SS3.p2.1">提案手法はいずれの設定においても、ほぼすべての指標で SSL-MOS を上回っていることがわかる。さらにメイントラックでは、UTMOS strong からデータ拡張または音素エンコーダを除いた手法の方がより良い結果を示しており、これはメイントラックのデータ量が OOD トラックより大きいためと考えられる。一方、OOD トラックではテストのシステムレベル SRCC を含む複数の指標で UTMOS strong が最良の結果を示した。このことは、データ量が少ない状況において提案手法のすべてが有効であることを示唆している。また、メイントラックと OOD トラックの双方において、聴取者 ID を除いた手法の性能が多くの指標で大きく低下しており、聴取者依存学習の有効性が示されている。</p>
+
+<figure id="S4.T2">
+<figcaption><strong>表 2</strong>: アブレーション実験の結果。最良値は太字、最悪値（UTMOS strong および SSL-MOS を除く）は下線で示す。</figcaption>
+<div class="subtable-title">(a) Main</div>
+<div class="table-wrap">
+<table>
+<thead>
+<tr>
+<th class="border-right" rowspan="2">モデル</th>
+<th class="center-col border-right" colspan="4">Utterance-level</th>
+<th class="center-col" colspan="4">System-level</th>
+</tr>
+<tr>
+<th class="center-col">MSE</th>
+<th class="center-col">LCC</th>
+<th class="center-col">SRCC</th>
+<th class="center-col border-right">KTAU</th>
+<th class="center-col">MSE</th>
+<th class="center-col">LCC</th>
+<th class="center-col">SRCC</th>
+<th class="center-col">KTAU</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<th class="border-right">UTMOS strong</th>
+<td class="center-col">0.276</td>
+<td class="center-col">0.883</td>
+<td class="center-col">0.881</td>
+<td class="center-col border-right">0.708</td>
+<td class="center-col">0.148</td>
+<td class="center-col">0.930</td>
+<td class="center-col">0.925</td>
+<td class="center-col">0.774</td>
+</tr>
+<tr>
+<th class="border-right">w/o contrastive loss</th>
+<td class="center-col">0.241</td>
+<td class="center-col">0.881</td>
+<td class="center-col">0.879</td>
+<td class="center-col border-right">0.706</td>
+<td class="center-col">0.114</td>
+<td class="center-col">0.932</td>
+<td class="center-col">0.930</td>
+<td class="center-col">0.781</td>
+</tr>
+<tr>
+<th class="border-right">w/o listener ID</th>
+<td class="center-col"><u>0.307</u></td>
+<td class="center-col"><u>0.880</u></td>
+<td class="center-col"><u>0.878</u></td>
+<td class="center-col border-right"><u>0.704</u></td>
+<td class="center-col"><u>0.160</u></td>
+<td class="center-col">0.935</td>
+<td class="center-col">0.933</td>
+<td class="center-col">0.784</td>
+</tr>
+<tr>
+<th class="border-right">w/o phoneme encoder</th>
+<td class="center-col">0.249</td>
+<td class="center-col">0.881</td>
+<td class="center-col">0.882</td>
+<td class="center-col border-right">0.709</td>
+<td class="center-col">0.119</td>
+<td class="center-col">0.935</td>
+<td class="center-col"><strong>0.936</strong></td>
+<td class="center-col"><strong>0.790</strong></td>
+</tr>
+<tr>
+<th class="border-right">w/o data augmentation</th>
+<td class="center-col">0.226</td>
+<td class="center-col"><strong>0.885</strong></td>
+<td class="center-col"><strong>0.882</strong></td>
+<td class="center-col border-right"><strong>0.710</strong></td>
+<td class="center-col"><strong>0.103</strong></td>
+<td class="center-col"><strong>0.936</strong></td>
+<td class="center-col">0.933</td>
+<td class="center-col">0.784</td>
+</tr>
+<tr>
+<th class="border-right">w/o MSE loss</th>
+<td class="center-col"><strong>0.219</strong></td>
+<td class="center-col">0.882</td>
+<td class="center-col">0.880</td>
+<td class="center-col border-right">0.707</td>
+<td class="center-col">0.114</td>
+<td class="center-col">0.932</td>
+<td class="center-col">0.929</td>
+<td class="center-col">0.778</td>
+</tr>
+<tr>
+<th class="border-right">SSL-MOS</th>
+<td class="center-col">0.380</td>
+<td class="center-col">0.869</td>
+<td class="center-col">0.871</td>
+<td class="center-col border-right">0.695</td>
+<td class="center-col">0.223</td>
+<td class="center-col">0.920</td>
+<td class="center-col">0.918</td>
+<td class="center-col">0.758</td>
+</tr>
+</tbody>
+</table>
+</div>
+
+<div class="subtable-title">(b) OOD</div>
+<div class="table-wrap">
+<table>
+<thead>
+<tr>
+<th class="border-right" rowspan="2">モデル</th>
+<th class="center-col border-right" colspan="4">Utterance-level</th>
+<th class="center-col" colspan="4">System-level</th>
+</tr>
+<tr>
+<th class="center-col">MSE</th>
+<th class="center-col">LCC</th>
+<th class="center-col">SRCC</th>
+<th class="center-col border-right">KTAU</th>
+<th class="center-col">MSE</th>
+<th class="center-col">LCC</th>
+<th class="center-col">SRCC</th>
+<th class="center-col">KTAU</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<th class="border-right">UTMOS strong</th>
+<td class="center-col">0.378</td>
+<td class="center-col">0.891</td>
+<td class="center-col">0.871</td>
+<td class="center-col border-right">0.690</td>
+<td class="center-col">0.248</td>
+<td class="center-col"><strong>0.970</strong></td>
+<td class="center-col"><strong>0.972</strong></td>
+<td class="center-col"><strong>0.879</strong></td>
+</tr>
+<tr>
+<th class="border-right">w/o contrastive loss</th>
+<td class="center-col">0.407</td>
+<td class="center-col">0.870</td>
+<td class="center-col">0.862</td>
+<td class="center-col border-right">0.676</td>
+<td class="center-col">0.272</td>
+<td class="center-col">0.945</td>
+<td class="center-col">0.957</td>
+<td class="center-col">0.841</td>
+</tr>
+<tr>
+<th class="border-right">w/o listener ID</th>
+<td class="center-col"><u>0.636</u></td>
+<td class="center-col"><u>0.847</u></td>
+<td class="center-col"><u>0.825</u></td>
+<td class="center-col border-right"><u>0.638</u></td>
+<td class="center-col"><u>0.490</u></td>
+<td class="center-col"><u>0.931</u></td>
+<td class="center-col"><u>0.944</u></td>
+<td class="center-col"><u>0.820</u></td>
+</tr>
+<tr>
+<th class="border-right">w/o phoneme encoder</th>
+<td class="center-col">0.390</td>
+<td class="center-col"><strong>0.893</strong></td>
+<td class="center-col"><strong>0.881</strong></td>
+<td class="center-col border-right"><strong>0.702</strong></td>
+<td class="center-col">0.258</td>
+<td class="center-col">0.966</td>
+<td class="center-col">0.967</td>
+<td class="center-col">0.868</td>
+</tr>
+<tr>
+<th class="border-right">w/o data augmentation</th>
+<td class="center-col"><strong>0.322</strong></td>
+<td class="center-col">0.887</td>
+<td class="center-col">0.872</td>
+<td class="center-col border-right">0.691</td>
+<td class="center-col"><strong>0.191</strong></td>
+<td class="center-col">0.960</td>
+<td class="center-col">0.967</td>
+<td class="center-col">0.872</td>
+</tr>
+<tr>
+<th class="border-right">w/o external data</th>
+<td class="center-col">0.412</td>
+<td class="center-col">0.883</td>
+<td class="center-col">0.868</td>
+<td class="center-col border-right">0.684</td>
+<td class="center-col">0.253</td>
+<td class="center-col">0.960</td>
+<td class="center-col">0.961</td>
+<td class="center-col">0.861</td>
+</tr>
+<tr>
+<th class="border-right">SSL-MOS</th>
+<td class="center-col">0.676</td>
+<td class="center-col">0.872</td>
+<td class="center-col">0.842</td>
+<td class="center-col border-right">0.654</td>
+<td class="center-col">0.500</td>
+<td class="center-col">0.957</td>
+<td class="center-col">0.964</td>
+<td class="center-col">0.862</td>
+</tr>
+</tbody>
+</table>
+</div>
+</figure>
+</section>
+
+<section id="S4.SS4"><h3>4.4 スタッキングの評価</h3>
+<p id="S4.SS4.p1.1">スタッキングにおける強学習器および弱学習器の有効性を検証するため、強学習器と弱学習器の数を変化させて予測精度を算出した。結果を表 <a href="#S4.T3">3</a> に示す。1 個、5 個、および 12 個の強学習器は、開発セットのシステムレベル SRCC に基づいて貪欲法（greedy）により選択した。</p>
+<p id="S4.SS4.p2.1">単一の強学習器であっても高い SRCC を達成しているものの、MSE は依然として大きいことがわかる。複数の強学習器によるスタッキングアンサンブルを用いることで、高い SRCC を維持しながら MSE を削減できた。また、弱学習器のみを用いたスタッキングであっても、抽出される特徴量がファインチューニング済み SSL モデルより単純であるにもかかわらず高い SRCC を達成した。さらに、強学習器および弱学習器の数を増やすほど予測精度が向上する傾向が見られ、複数のハイパーパラメータ値や複数のドメインを活用してモデル数を増やすことが有望であることが示唆された。</p>
+
+<figure id="S4.T3">
+<figcaption><strong>表 3</strong>: スタッキングの評価結果。「Strong」および「Weak」はスタッキングに使用した強学習器および弱学習器の数を示す（ただし、Strong が 1、Weak が 0 または - の場合は単一の SSL モデルのみを用いたことを意味する）。OOD トラックにおける弱学習器数 48、96、144 は、それぞれ 1 ドメイン（OOD）、2 ドメイン（OOD・外部）、3 ドメイン（OOD・外部・メイン）に対応する。</figcaption>
+<div class="subtable-title">(a) Main</div>
+<div class="table-wrap">
+<table>
+<thead>
+<tr>
+<th class="center-col" rowspan="2">Strong</th>
+<th class="center-col border-right" rowspan="2">Weak</th>
+<th class="center-col border-right" colspan="4">Utterance-level</th>
+<th class="center-col" colspan="4">System-level</th>
+</tr>
+<tr>
+<th class="center-col">MSE</th>
+<th class="center-col">LCC</th>
+<th class="center-col">SRCC</th>
+<th class="center-col border-right">KTAU</th>
+<th class="center-col">MSE</th>
+<th class="center-col">LCC</th>
+<th class="center-col">SRCC</th>
+<th class="center-col">KTAU</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="center-col">1</td>
+<td class="center-col border-right">0</td>
+<td class="center-col">0.216</td>
+<td class="center-col">0.894</td>
+<td class="center-col">0.890</td>
+<td class="center-col border-right">0.720</td>
+<td class="center-col">0.105</td>
+<td class="center-col">0.937</td>
+<td class="center-col">0.934</td>
+<td class="center-col">0.792</td>
+</tr>
+<tr>
+<td class="center-col">17</td>
+<td class="center-col border-right">0</td>
+<td class="center-col">0.169</td>
+<td class="center-col">0.896</td>
+<td class="center-col">0.893</td>
+<td class="center-col border-right">0.725</td>
+<td class="center-col"><strong>0.088</strong></td>
+<td class="center-col"><strong>0.939</strong></td>
+<td class="center-col"><strong>0.936</strong></td>
+<td class="center-col">0.792</td>
+</tr>
+<tr>
+<td class="center-col">0</td>
+<td class="center-col border-right">48</td>
+<td class="center-col">0.186</td>
+<td class="center-col">0.887</td>
+<td class="center-col">0.885</td>
+<td class="center-col border-right">0.714</td>
+<td class="center-col">0.108</td>
+<td class="center-col">0.928</td>
+<td class="center-col">0.927</td>
+<td class="center-col">0.777</td>
+</tr>
+<tr>
+<td class="center-col">1</td>
+<td class="center-col border-right">48</td>
+<td class="center-col">0.172</td>
+<td class="center-col">0.896</td>
+<td class="center-col">0.894</td>
+<td class="center-col border-right">0.726</td>
+<td class="center-col">0.098</td>
+<td class="center-col">0.935</td>
+<td class="center-col">0.933</td>
+<td class="center-col">0.789</td>
+</tr>
+<tr>
+<td class="center-col">5</td>
+<td class="center-col border-right">48</td>
+<td class="center-col">0.169</td>
+<td class="center-col">0.898</td>
+<td class="center-col">0.895</td>
+<td class="center-col border-right">0.728</td>
+<td class="center-col">0.095</td>
+<td class="center-col">0.938</td>
+<td class="center-col"><strong>0.936</strong></td>
+<td class="center-col">0.793</td>
+</tr>
+<tr>
+<td class="center-col">12</td>
+<td class="center-col border-right">48</td>
+<td class="center-col">0.169</td>
+<td class="center-col">0.898</td>
+<td class="center-col">0.895</td>
+<td class="center-col border-right">0.728</td>
+<td class="center-col">0.094</td>
+<td class="center-col">0.938</td>
+<td class="center-col">0.935</td>
+<td class="center-col">0.792</td>
+</tr>
+<tr>
+<td class="center-col">17</td>
+<td class="center-col border-right">48</td>
+<td class="center-col"><strong>0.165</strong></td>
+<td class="center-col"><strong>0.899</strong></td>
+<td class="center-col"><strong>0.896</strong></td>
+<td class="center-col border-right"><strong>0.730</strong></td>
+<td class="center-col">0.090</td>
+<td class="center-col"><strong>0.939</strong></td>
+<td class="center-col"><strong>0.936</strong></td>
+<td class="center-col"><strong>0.795</strong></td>
+</tr>
+</tbody>
+</table>
+</div>
+
+<div class="subtable-title">(b) OOD</div>
+<div class="table-wrap">
+<table>
+<thead>
+<tr>
+<th class="center-col" rowspan="2">Strong</th>
+<th class="center-col border-right" rowspan="2">Weak</th>
+<th class="center-col border-right" colspan="4">Utterance-level</th>
+<th class="center-col" colspan="4">System-level</th>
+</tr>
+<tr>
+<th class="center-col">MSE</th>
+<th class="center-col">LCC</th>
+<th class="center-col">SRCC</th>
+<th class="center-col border-right">KTAU</th>
+<th class="center-col">MSE</th>
+<th class="center-col">LCC</th>
+<th class="center-col">SRCC</th>
+<th class="center-col">KTAU</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="center-col">1</td>
+<td class="center-col border-right">-</td>
+<td class="center-col">0.280</td>
+<td class="center-col">0.905</td>
+<td class="center-col">0.885</td>
+<td class="center-col border-right">0.704</td>
+<td class="center-col">0.160</td>
+<td class="center-col">0.972</td>
+<td class="center-col">0.965</td>
+<td class="center-col">0.858</td>
+</tr>
+<tr>
+<td class="center-col">6</td>
+<td class="center-col border-right">0</td>
+<td class="center-col"><strong>0.155</strong></td>
+<td class="center-col"><strong>0.920</strong></td>
+<td class="center-col"><strong>0.896</strong></td>
+<td class="center-col border-right"><strong>0.720</strong></td>
+<td class="center-col">0.029</td>
+<td class="center-col">0.988</td>
+<td class="center-col">0.975</td>
+<td class="center-col">0.886</td>
+</tr>
+<tr>
+<td class="center-col">0</td>
+<td class="center-col border-right">48</td>
+<td class="center-col">0.204</td>
+<td class="center-col">0.893</td>
+<td class="center-col">0.858</td>
+<td class="center-col border-right">0.674</td>
+<td class="center-col">0.033</td>
+<td class="center-col">0.985</td>
+<td class="center-col">0.963</td>
+<td class="center-col">0.860</td>
+</tr>
+<tr>
+<td class="center-col">0</td>
+<td class="center-col border-right">96</td>
+<td class="center-col">0.179</td>
+<td class="center-col">0.907</td>
+<td class="center-col">0.877</td>
+<td class="center-col border-right">0.696</td>
+<td class="center-col">0.030</td>
+<td class="center-col">0.988</td>
+<td class="center-col">0.975</td>
+<td class="center-col">0.890</td>
+</tr>
+<tr>
+<td class="center-col">0</td>
+<td class="center-col border-right">144</td>
+<td class="center-col">0.176</td>
+<td class="center-col">0.909</td>
+<td class="center-col">0.882</td>
+<td class="center-col border-right">0.702</td>
+<td class="center-col">0.033</td>
+<td class="center-col">0.987</td>
+<td class="center-col">0.974</td>
+<td class="center-col">0.888</td>
+</tr>
+<tr>
+<td class="center-col">1</td>
+<td class="center-col border-right">144</td>
+<td class="center-col">0.174</td>
+<td class="center-col">0.910</td>
+<td class="center-col">0.883</td>
+<td class="center-col border-right">0.704</td>
+<td class="center-col">0.033</td>
+<td class="center-col">0.986</td>
+<td class="center-col">0.976</td>
+<td class="center-col">0.894</td>
+</tr>
+<tr>
+<td class="center-col">6</td>
+<td class="center-col border-right">144</td>
+<td class="center-col">0.162</td>
+<td class="center-col">0.917</td>
+<td class="center-col">0.892</td>
+<td class="center-col border-right">0.715</td>
+<td class="center-col"><strong>0.028</strong></td>
+<td class="center-col"><strong>0.989</strong></td>
+<td class="center-col"><strong>0.977</strong></td>
+<td class="center-col"><strong>0.900</strong></td>
+</tr>
+</tbody>
+</table>
+</div>
+</figure>
+</section>
+</section>
+
+<section id="S5"><h2>5 結論</h2>
+<p id="S5.p1.1">本稿では、VoiceMOS Challenge 2022 に提出したシステムを紹介した。提案システムは、SSL モデルのファインチューニングによって得られる強学習器と、SSL 特徴量からスコアを予測する弱学習器のアンサンブル学習に基づいている。今後の課題としては、より多様なデータを収集することで、大規模かつ汎用的な MOS 予測モデルを構築することが挙げられる。</p>
+<div class="ack-box" id="S5.p2.1">
+<strong>謝辞:</strong> 本研究の一部は、JSPS 科研費 JP21H04900・JP21K11955、JST SPRING JPMJSP2108（実装）、および JST ムーンショット型研究開発事業 JPMJPS2011（評価）の支援を受けた。
+</div>
+<div class="footnotes" aria-label="脚注">
+<strong>脚注</strong>
+<ol>
+<li id="fn1"><a href="https://github.com/sarulab-speech/UTMOS22" target="_blank" rel="noopener">https://github.com/sarulab-speech/UTMOS22</a> <a href="#fnref1" aria-label="本文へ戻る">↩</a></li>
+<li id="fn2"><a href="https://github.com/pytorch/fairseq/blob/main/examples/wav2vec" target="_blank" rel="noopener">https://github.com/pytorch/fairseq/blob/main/examples/wav2vec</a> <a href="#fnref2" aria-label="本文へ戻る">↩</a></li>
+<li id="fn3"><a href="https://github.com/espeak-ng/espeak-ng" target="_blank" rel="noopener">https://github.com/espeak-ng/espeak-ng</a> <a href="#fnref3" aria-label="本文へ戻る">↩</a></li>
+</ol>
+</div>
+</section>
+
+<section id="bib"><h2>参考文献</h2>
+<ul class="references">
+<li id="bib.bib1">[1] A. W. Black and K. Tokuda, “The Blizzard Challenge-2005: Evaluating corpus-based speech synthesis on common datasets,” in <em>Proc. INTERSPEECH</em>, Lisbon, Portugal, Sep. 2005.</li>
+<li id="bib.bib2">[2] B. Patton, Y. Agiomyrgiannakis, M. Terry, K. W. Wilson, R. A. Saurous, and D. Sculley, “AutoMOS: Learning a non-intrusive assessor of naturalness-of-speech,” <em>arXiv preprint arXiv:1611.09207</em>, 2016.</li>
+<li id="bib.bib3">[3] C.-C. Lo, S.-W. Fu, W.-C. Huang, X. Wang, J. Yamagishi, Y. Tsao, and H.-M. Wang, “MOSNet: Deep learning-based objective assessment for voice conversion,” <em>Proc. Interspeech</em>, pp. 1541–1545, 2019.</li>
+<li id="bib.bib4">[4] Y. Leng, X. Tan, S. Zhao, F. K. Soong, X.-Y. Li, and T. Qin, “MBNET: MOS prediction for synthesized speech with mean-bias network,” <em>Proc. ICASSP</em>, pp. 391–395, 2021.</li>
+<li id="bib.bib5">[5] W.-C. Huang, E. Cooper, Y. Tsao, H.-M. Wang, T. Toda, and J. Yamagishi, “The VoiceMOS Challenge 2022,” <em>arXiv preprint arXiv:2203.11389</em>, 2022.</li>
+<li id="bib.bib6">[6] E. Cooper and J. Yamagishi, “How do voices from past speech synthesis challenges compare today?” in <em>Proc. SSW</em>, 2021, pp. 183–188.</li>
+<li id="bib.bib7">[7] T. Hayashi, R. Yamamoto, K. Inoue, T. Yoshimura, S. Watanabe, T. Toda, K. Takeda, Y. Zhang, and X. Tan, “ESPnet-TTS: Unified, reproducible, and integratable open source end-to-end text-to-speech toolkit,” <em>Proc. ICASSP</em>, pp. 7654–7658, 2020.</li>
+<li id="bib.bib8">[8] E. Cooper, W.-C. Huang, T. Toda, and J. Yamagishi, “Generalization ability of MOS prediction networks,” <em>arXiv preprint arXiv:2110.02635</em>, 2021.</li>
+<li id="bib.bib9">[9] J. Serrà, J. Pons, and S. Pascual, “SESQA: semi-supervised learning for speech quality assessment,” in <em>Proc. ICASSP</em>. IEEE, 2021, pp. 381–385.</li>
+<li id="bib.bib10">[10] P. Manocha, Z. Jin, R. Zhang, and A. Finkelstein, “CDPAM: Contrastive learning for perceptual audio similarity,” in <em>Proc. ICASSP</em>. IEEE, 2021, pp. 196–200.</li>
+<li id="bib.bib11">[11] P. Manocha, B. Xu, and A. Kumar, “NORESQA: A framework for speech quality assessment using non-matching references,” <em>Proc. NeurIPS</em>, vol. 34, 2021.</li>
+<li id="bib.bib12">[12] W.-C. Huang, E. Cooper, J. Yamagishi, and T. Toda, “LDNet: Unified listener dependent modeling in MOS prediction for synthetic speech,” <em>arXiv preprint arXiv:2110.09103</em>, 2021.</li>
+<li id="bib.bib13">[13] M. Ester, H.-P. Kriegel, J. Sander, and X. Xu, “A density-based algorithm for discovering clusters in large spatial databases with noise,” in <em>Proceedings of the Second International Conference on Knowledge Discovery and Data Mining</em>. AAAI Press, 1996, pp. 226–231.</li>
+<li id="bib.bib14">[14] E. Kharitonov, M. Rivière, G. Synnaeve, L. Wolf, P.-E. Mazaré, M. Douze, and E. Dupoux, “Data augmenting contrastive learning of speech representations in the time domain,” <em>arXiv preprint arXiv:2007.00991</em>, 2020.</li>
+<li id="bib.bib15">[15] D. H. Wolpert, “Stacked generalization,” <em>Neural Networks</em>, vol. 5, no. 2, pp. 241–259, 1992.</li>
+<li id="bib.bib16">[16] L. Breiman, “Stacked regressions,” <em>Machine learning</em>, vol. 24, pp. 49–64, 1996.</li>
+<li id="bib.bib17">[17] Z.-H. Zhou, <em>Ensemble methods: foundations and algorithms</em>. CRC press, 2012.</li>
+<li id="bib.bib18">[18] A. Baevski, H. Zhou, A. Mohamed, and M. Auli, “wav2vec 2.0: A framework for self-supervised learning of speech representations,” <em>arXiv preprint arXiv:2006.11477</em>, 2020.</li>
+<li id="bib.bib19">[19] V. Panayotov, G. Chen, D. Povey, and S. Khudanpur, “Librispeech: An ASR corpus based on public domain audio books,” in <em>Proc. ICASSP</em>, South Brisbane, Australia, Apr. 2015, pp. 5206–5210.</li>
+<li id="bib.bib20">[20] Q. Xu, A. Baevski, and M. Auli, “Simple and Effective Zero-shot Cross-lingual Phoneme Recognition,” <em>arXiv preprint arXiv:2109.11680</em>, 2021.</li>
+<li id="bib.bib21">[21] A. Conneau, A. Baevski, R. Collobert, A. Mohamed, and M. Auli, “Unsupervised Cross-Lingual Representation Learning for Speech Recognition,” in <em>Proc. Interspeech 2021</em>, 2021, pp. 2426–2430.</li>
+<li id="bib.bib22">[22] R. Ardila, M. Branson, K. Davis, M. Kohler, J. Meyer, M. Henretty, R. Morais, L. Saunders, F. Tyers, and G. Weber, “Common voice: A massively-multilingual speech corpus,” in <em>Proc. LREC 2020</em>, 2020, pp. 4218–4222.</li>
+<li id="bib.bib23">[23] D. Kingma and B. Jimmy, “Adam: A method for stochastic optimization,” <em>arXiv preprint arXiv:1412.6980</em>, 2014.</li>
+<li id="bib.bib24">[24] T. Akiba, S. Sano, T. Yanase, T. Ohta, and M. Koyama, “Optuna: A next-generation hyperparameter optimization framework,” in <em>Proc. KDD</em>, 2019.</li>
+<li id="bib.bib25">[25] W.-N. Hsu, B. Bolte, Y.-H. H. Tsai, K. Lakhotia, R. Salakhutdinov, and A. Mohamed, “HuBERT: Self-supervised speech representation learning by masked prediction of hidden units,” <em>arXiv preprint arXiv:2106.07447</em>, 2021.</li>
+<li id="bib.bib26">[26] S. Chen, C. Wang, Z. Chen, Y. Wu, S. Liu, Z. Chen, J. Li, N. Kanda, T. Yoshioka, X. Xiao, J. Wu, L. Zhou, S. Ren, Y. Qian, Y. Qian, J. Wu, M. Zeng, X. Yu, and F. Wei, “WavLM: Large-scale self-supervised pre-training for full stack speech processing,” <em>arXiv preprint arXiv:2110.13900</em>, 2021.</li>
+<li id="bib.bib27">[27] G. Ke, Q. Meng, T. Finley, T. Wang, W. Chen, W. Ma, Q. Ye, and T.-Y. Liu, “LightGBM: A highly efficient gradient boosting decision tree,” in <em>Proc. NIPS</em>, vol. 30, 2017.</li>
+</ul>
+</section>
+
+  </article>
+</div>
+</body>
+</html>
