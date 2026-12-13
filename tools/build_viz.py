@@ -668,6 +668,15 @@ PAPER_LICENSES = {
 }
 
 
+PRIVATE_PAPERS_BASE = "https://github.com/nnn112358/VITS-TTS-papers/blob/main"
+
+
+def _private_md_url(rel_html: str | None) -> str | None:
+    if not rel_html:
+        return None
+    return f"{PRIVATE_PAPERS_BASE}/{rel_html[:-5]}.md"
+
+
 def build_papers_page(papers: dict[str, dict]) -> None:
     if not PAPERS_TEMPLATE.exists():
         return
@@ -703,7 +712,9 @@ def main() -> None:
     papers = {}
     for k, v in PAPERS.items():
         item = dict(v)
-        if "html" in item and not (DOCS / item["html"]).exists():
+        orig_html = item.get("html")
+        item["privateMd"] = _private_md_url(orig_html)
+        if orig_html and not (DOCS / orig_html).exists():
             item["html"] = None
         lic_name, lic_url = PAPER_LICENSES.get(k, ("arXiv", "https://arxiv.org/licenses/nonexclusive-distrib/1.0/"))
         item["license"] = lic_name

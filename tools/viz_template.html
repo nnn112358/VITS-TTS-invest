@@ -440,7 +440,7 @@ function renderDetail() {
   const paper = m.paperLink ? `${esc(m.paperTxt)}${ownLocal}<br><a href="${m.paperLink[1]}" target="_blank" rel="noopener">${esc(m.paperLink[0])}</a>` : esc(m.paperTxt);
   const relList = (m.relatedPapers || []).filter(([pid]) => PAPERS[pid]).map(([pid, rel]) => {
     const p = PAPERS[pid];
-    return `<div class="paper-item"><b>${esc(p.name)}</b><span class="tag">${esc(rel)}</span>${p.html ? `<a class="paper-btn" href="${p.html}" target="_blank" rel="noopener">日本語訳 (HTML) →</a>` : ""}<a href="${p.arxiv}" target="_blank" rel="noopener">arXiv${p.html ? "" : "（英語）"}</a></div>`;
+    return `<div class="paper-item"><b>${esc(p.name)}</b><span class="tag">${esc(rel)}</span>${p.html ? `<a class="paper-btn" href="${p.html}" target="_blank" rel="noopener">日本語訳 (HTML) →</a>` : (p.privateMd ? `<a class="paper-btn" href="${p.privateMd}" target="_blank" rel="noopener">和訳 MD (Private) ↗</a>` : "")}<a href="${p.arxiv}" target="_blank" rel="noopener">arXiv</a></div>`;
   }).join("");
   const impl = m.repos.map(([d, t]) => { const r = REPOS[d]; return `<tr>
       <td><a href="https://github.com/${r.repo}/tree/${r.sha}" target="_blank" rel="noopener">${esc(r.repo)}</a>${repoTag(t)}</td>
@@ -491,7 +491,7 @@ function renderPapers() {
   const rows = list.map(p => `<tr>
     <td><b>${esc(p.name)}</b><br><span class="paper-sub">${esc(p.venue)}</span></td>
     <td data-l="系譜上の位置">${esc(p.role)}</td>
-    <td data-l="論文タイトル・リンク"><div>${esc(p.jaTitle || p.title)}</div><div class="paper-item" style="margin-top:4px">${p.html ? `<a class="paper-btn" href="${p.html}" target="_blank" rel="noopener">日本語訳 (HTML) →</a>` : ""}<a href="${p.arxiv}" target="_blank" rel="noopener">arXiv${p.html ? "" : "（英語）"}</a></div></td>
+    <td data-l="論文タイトル・リンク"><div>${esc(p.jaTitle || p.title)}</div><div class="paper-item" style="margin-top:4px">${p.html ? `<a class="paper-btn" href="${p.html}" target="_blank" rel="noopener">日本語訳 (HTML) →</a>` : ""}${p.privateMd ? `<a class="${p.html ? "" : "paper-btn"}" href="${p.privateMd}" target="_blank" rel="noopener">和訳 MD (Private) ↗</a>` : ""}<a href="${p.arxiv}" target="_blank" rel="noopener">arXiv</a></div></td>
     <td data-l="関連モデル"><div class="chips">${p.models.filter(id => BY_ID[id]).map(id => mchip(id)).join("")}</div></td>
   </tr>`).join("");
   $("val-body").innerHTML = `<div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;flex-wrap:wrap"><span class="lbl">全 ${list.length} 本（うち CC ライセンス ${list.filter(p => p.html).length} 本は日本語訳収録）</span><a class="paper-btn" href="papers.html">論文リストページを開く →</a></div><table class="tbl"><thead><tr><th>論文</th><th>系譜上の位置</th><th>タイトル・リンク</th><th>関連モデル</th></tr></thead><tbody>${rows}</tbody></table>`;
